@@ -10547,9 +10547,12 @@ function grab(maxWidth = 640, source = v) {
   const H = Math.round(v.videoHeight * W / v.videoWidth);
   if (cv.width !== W) cv.width = W;
   if (cv.height !== H) cv.height = H;
+  const began = performance.now();
   cx.clearRect(0, 0, W, H);
   cx.drawImage(source, 0, 0, W, H);
-  return { W, H, p: cx.getImageData(0, 0, W, H).data, scale: W / v.videoWidth };
+  const p = cx.getImageData(0, 0, W, H).data;
+  workTiming.add(workTiming.notes.way ? 'drawGrab' : 'analysisGrab', began);
+  return { W, H, p, scale: W / v.videoWidth };
 }
 function captureSprite(frame, position, time, capture) {
   const pixels = captureSpritePixels(frame, position, time, capture, { backgroundFrame });
@@ -11033,7 +11036,9 @@ function createDriveTracker(interval, { analysisOnly = false, measureImageRotati
     track.lastAnalyzedAt = time;
     const beforeAnchor = selectionPath.length > 0 && time <= selectedCar.time + interval;
     const position = beforeAnchor ? selectionPositionAt(selectionPath, time) : null;
+    const finding = performance.now();
     const observed = observeCar(frame, position);
+    if (analysisOnly) workTiming.add('analysisFind', finding);
     const nearPosition = position && observed && Math.hypot(observed.x - position.x, observed.y - position.y) < shape.length * .3;
     // Reverse positions guide the forward detector wherever available. A gap in that guide
     // should not discard a position the forward detector actually found.
@@ -11095,8 +11100,10 @@ function createDriveTracker(interval, { analysisOnly = false, measureImageRotati
       trackingValid, apparentLength: detected?.apparentLength, detectedRectangle, zoomValid, angleObservation };
     track.samples.push(sample);
     if (analysisOnly) {
+      const patching = performance.now();
       const rotationPatch = measureImageRotation && inFrame && !angleObservation?.stopped
         ? captureRotationPatch(frame, track.mask, angleObservation, groundProjection, rotationLength) : null;
+      workTiming.add('analysisPatch', patching);
       return { reading: track.driftReading, sample, capturePosition, rotationPatch };
     }
     updateCarEffects(track, sample);
