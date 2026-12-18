@@ -2898,7 +2898,7 @@ function fitGroundRectangle(sprite, mask, projection, workspace, includeUncertai
 // low down stretches away from the camera by about its own length, which turns its long side toward the camera's line
 // of sight. So the car is read as a box instead: the outline a box of its size would have in the picture is laid over
 // the car, turned to each heading, and the heading whose outline shares most with the car is taken.
-const carBoxBreadth = .46, carBoxHeight = .28;
+const carBoxBreadth = .46, carBoxHeight = .28, carBoxLong = .35;
 
 function carBoxOutline(projection, x, y, heading, length) {
   const { eye } = projection;
@@ -2923,23 +2923,30 @@ function carBoxOutline(projection, x, y, heading, length) {
     }
     return kept.slice(0, -1);
   };
-  return { outline: [...chain(sorted), ...chain(sorted.reverse())], floor: points.slice(0, 4) };
+  // The corners stay in order: the four on the floor, then the four of the roof above them.
+  return { outline: [...chain(sorted), ...chain(sorted.reverse())], frame: points };
 }
 
 function fitCarBox(sprite, mask, projection, length, includeUncertain = false) {
   if (!sprite || !mask || !projection.eye || !(length > 0)) return null;
   const { w, h, p } = mask;
   const scale = sprite.w / w, left = sprite.x - sprite.w / 2, top = sprite.y - sprite.h / 2;
-  let count = 0, sumX = 0, sumY = 0;
+  let count = 0, sumX = 0, sumY = 0, sumXX = 0, sumYY = 0, sumXY = 0;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       if (p[y * w + x] !== 1) continue;
       count++;
       sumX += x;
       sumY += y;
+      sumXX += x * x;
+      sumYY += y * y;
+      sumXY += x * y;
     }
   }
   if (count < 8) return null;
+  // How far from round the car looks in the picture: nothing for a disc, one for a line.
+  const spreadX = sumXX / count - (sumX / count) ** 2 + 1 / 12, spreadY = sumYY / count - (sumY / count) ** 2 + 1 / 12;
+  const long = Math.hypot(spreadX - spreadY, 2 * (sumXY / count - sumX * sumY / count ** 2)) / (spreadX + spreadY);
   const middleX = left + (sumX / count + .5) * scale, middleY = top + (sumY / count + .5) * scale;
   const start = projection.toGround(middleX, middleY);
   if (!start) return null;
@@ -2985,7 +2992,7 @@ function fitCarBox(sprite, mask, projection, length, includeUncertain = false) {
         if (within) inside++;
       }
     }
-    return { x, y, heading, size, floor: box.floor, score: inside / (count + Math.abs(area) / 2 / scale ** 2 - inside) };
+    return { x, y, heading, size, frame: box.frame, score: inside / (count + Math.abs(area) / 2 / scale ** 2 - inside) };
   }
 
   // Every fifteen degrees first, then every three around the best of those.
@@ -2998,11 +3005,12 @@ function fitCarBox(sprite, mask, projection, length, includeUncertain = false) {
     if (fit && fit.score > best.score) best = fit;
   }
   const scores = coarse.map(fit => fit.score).sort((a, b) => a - b);
-  // A car lost in smoke, or one whose outline fits as well turned any way, tells nothing about its heading.
-  const usable = best.score >= .45 && best.score - scores[scores.length >> 1] >= .05;
+  // A car lost in smoke, or one whose outline fits as well turned any way, tells nothing about its heading. Nor does
+  // one seen as a round blob: end on, or with only part of its body found, a few stray pixels decide which way it leans.
+  const usable = long >= carBoxLong && best.score >= .45 && best.score - scores[scores.length >> 1] >= .05;
   if (!usable && !includeUncertain) return null;
   const heading = Math.atan2(Math.sin(2 * best.heading), Math.cos(2 * best.heading)) / 2;
-  return { x: best.x, y: best.y, heading, length: best.size, breadth: best.size * carBoxBreadth, corners: best.floor, usable,
+  return { x: best.x, y: best.y, heading, length: best.size, breadth: best.size * carBoxBreadth, corners: best.frame.slice(0, 4), frame: best.frame, usable,
     score: best.score };
 }
 
@@ -3055,7 +3063,7 @@ function createGroundOrientation(projection, car, startFromObservedHeading = fal
     const pose = measureOrientation(rectangle, travel, time, projectedAlignment);
     const heading = toImageAngle(pose.heading);
     return { heading, frontValid: pose.frontValid && heading !== undefined, frontMeasured: pose.frontMeasured, drift: pose.drift,
-      travel: imageTravel, corners: rectangle?.corners,
+      travel: imageTravel, corners: rectangle?.corners, frame: rectangle?.frame,
       angleGeometry: { x: point.x, y: point.y, length: rectangle?.length ?? groundLength,
         aspectRatio: rectangle && rectangle.length / rectangle.breadth, axis: rectangle?.heading, travel } };
   };
@@ -4359,6 +4367,7 @@ function trackingVectors(track, crop, includeRectangle = false) {
     compareDirections: track.driftCorrection?.previousAngle !== undefined,
     rectangle: rectangle?.corners ? {
       corners: rectangle.corners.map(point => ({ x: (point.x - cropX) * zoom, y: (point.y - cropY) * zoom })),
+      frame: rectangle.frame?.map(point => ({ x: (point.x - cropX) * zoom, y: (point.y - cropY) * zoom })),
       orientationCandidate: rectangle.orientationCandidate,
     } : rectangle ? {
       x: (rectangle.x - cropX) * zoom,
@@ -10149,9 +10158,18 @@ function paintTrackingRectangle(ctx, rectangle, scaleX, scaleY) {
   ctx.save();
   if (!orientationCandidate) ctx.setLineDash([4, 3]);
   ctx.beginPath();
-  ctx.moveTo(corners[0].x * scaleX, corners[0].y * scaleY);
-  for (let i = 1; i < corners.length; i++) ctx.lineTo(corners[i].x * scaleX, corners[i].y * scaleY);
-  ctx.closePath();
+  // A car read as a box is drawn as one: its floor, its roof, and the four edges between them.
+  const { frame } = rectangle;
+  for (const loop of frame ? [frame.slice(0, 4), frame.slice(4)] : [corners]) {
+    ctx.moveTo(loop[0].x * scaleX, loop[0].y * scaleY);
+    for (let i = 1; i < loop.length; i++) ctx.lineTo(loop[i].x * scaleX, loop[i].y * scaleY);
+    ctx.closePath();
+  }
+  for (let i = 0; frame && i < 4; i++) {
+    ctx.moveTo(frame[i].x * scaleX, frame[i].y * scaleY);
+    ctx.lineTo(frame[i + 4].x * scaleX, frame[i + 4].y * scaleY);
+  }
+  ctx.lineJoin = 'round';
   ctx.lineWidth = 4;
   ctx.strokeStyle = '#152923';
   ctx.stroke();
@@ -10414,7 +10432,7 @@ function paintSelectionBox(box) {
   if (box === selectedCar?.box) {
     const corrected = selectedCar.groundRectangle;
     const raw = selectedCar.detectedRectangle;
-    const rectangle = corrected ? { corners: corrected.corners, orientationCandidate: corrected.usable }
+    const rectangle = corrected ? { corners: corrected.corners, frame: corrected.frame, orientationCandidate: corrected.usable }
       : raw && { ...raw, orientationCandidate: !groundProjection &&
         raw.apparentLength !== undefined };
     if (rectangle) {
@@ -11526,7 +11544,7 @@ function createDriveTracker(interval, { analysisOnly = false, measureImageRotati
     const zoomValid = detected?.apparentLength !== undefined && inFrame;
     let detectedRectangle = detected;
     if (corrected) {
-      if (corrected.corners) detectedRectangle = { corners: corrected.corners, orientationCandidate: true };
+      if (corrected.corners) detectedRectangle = { corners: corrected.corners, frame: corrected.frame, orientationCandidate: true };
       else if (detected) detectedRectangle = { ...detected, orientationCandidate: false };
     }
     const sample = { index: track.samples.length, t: time, x: center.x, y: center.y, heading, travel, speed, pathDistance, drift,
