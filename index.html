@@ -8099,6 +8099,39 @@ function replayPaintPalette(canvas) {
     `rgb(${paint.map(channel => Math.min(255, Math.round(channel * shade))).join(', ')})`);
 }
 
+// Where the tracking loses the car, at the edge of the picture or once it has stopped, it finds something else for a
+// frame or a few and the car seems to leap there. A step no car could take, most of a car length at once and far
+// faster than this one ever drove, marks such a place. What was found only for a moment is left out where the car
+// leapt there and back, or where nothing was found before or after it, so that the car waits where it was instead of
+// jumping. A leap onward from which the car drives on is the wavering of where it was found, and stays.
+function dropReplayLeaps(points) {
+  const driven = points.slice(1).map((point, i) => ({ elapsed: point.t - points[i].t, distance: Math.hypot(point.x - points[i].x, point.z - points[i].z) }))
+    .filter(step => step.elapsed <= .12).map(step => step.distance / step.elapsed).sort((a, b) => a - b);
+  if (driven.length < 20) return points;
+  // The speed the car mostly keeps below, read low enough that the leaps themselves do not raise it.
+  const limit = Math.max(12, 3 * driven[Math.floor(driven.length * .8)]);
+  let kept = points;
+  for (let pass = 0; pass < 8; pass++) {
+    const step = i => {
+      const x = kept[i].x - kept[i - 1].x, z = kept[i].z - kept[i - 1].z, elapsed = kept[i].t - kept[i - 1].t;
+      const distance = Math.hypot(x, z);
+      return { x, z, distance, lost: elapsed > replayGap, leap: distance >= .8 && distance / elapsed > limit };
+    };
+    const next = [];
+    for (let start = 0, end; start < kept.length; start = end) {
+      for (end = start + 1; end < kept.length && !step(end).lost && !step(end).leap; end++);
+      const into = start > 0 ? step(start) : null, out = end < kept.length ? step(end) : null;
+      const brief = kept[end - 1].t - kept[start].t < .3 && (into || out);
+      const alone = !into || into.lost || !out || out.lost;
+      const back = !alone && into.x * out.x + into.z * out.z < -.4 * into.distance * out.distance;
+      if (!(brief && (alone || back))) next.push(...kept.slice(start, end));
+    }
+    if (next.length === kept.length) break;
+    kept = next;
+  }
+  return kept;
+}
+
 function repairReplayPositions(points) {
   const steps = points.map((point, i) => {
     const previous = points[i - 1];
@@ -8764,7 +8797,7 @@ function createReplayCourse(samples, projection, car, width, height, duration) {
   const before = priorHeadings.size ? sourcePoints.map(point => ({
     ...point, heading: priorHeadings.has(point) ? priorHeadings.get(point) : point.heading,
   })) : null;
-  const points = repairReplayPositions(sourcePoints);
+  const points = dropReplayLeaps(repairReplayPositions(sourcePoints));
   const reference = fitReplayReference(points, carLength);
   if (replayLineTime) easeReplayLine(points, reference);
   const ideal = points.map((point, i) => {
