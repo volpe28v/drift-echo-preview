@@ -595,6 +595,7 @@ input[type=range] { width: 100%; height: 34px; margin: 0; accent-color: var(--in
   .setting input[type=range] { grid-area: 2 / 1 / 3 / -1; }
   .setting .value { grid-area: 1 / 2; }
 }
+.workTiming{margin:8px 0;padding:8px;font:12px/1.5 ui-monospace,monospace;white-space:pre-wrap;word-break:break-word;color:#e8e4da;background:#fff1;border-radius:6px}
 </style>
 </head>
 <body>
@@ -770,6 +771,7 @@ input[type=range] { width: 100%; height: 34px; margin: 0; accent-color: var(--in
     <canvas id="outputVectors" aria-hidden="true" hidden></canvas>
   </div></div>
 </div>
+<pre id="workTiming" class="workTiming" hidden></pre>
 <details id="driveReplay" class="driveReplay toolDetails" hidden>
   <summary data-i18n="replayTitle">3Dリプレイ</summary>
   <div class="driveReplayBody">
@@ -9231,7 +9233,8 @@ function createDriveReplayViewer({ panel, canvas, onboard, chase, orbitButton, w
     if (pointer?.id !== event.pointerId) return;
     const dx = event.clientX - pointer.x, dy = event.clientY - pointer.y;
     pointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
-    rotate(-dx * .012, dy * .012);
+    // Every view turns the way the finger goes, as in a game.
+    rotate(dx * .012, dy * .012);
   };
   canvas.onpointerup = canvas.onpointercancel = canvas.onlostpointercapture = event => {
     if (stick?.id === event.pointerId) {
@@ -11130,6 +11133,26 @@ function showWorkProgress(message, value = null, stage = 'prepare', from = 0, to
   panel.hidden = false;
 }
 
+// Opened with ?timing, the page shows where the time of making a video went, to find what is slow on a phone.
+const workTiming = {
+  on: /[?&]timing\b/.test(globalThis.location?.search ?? ''),
+  ms: {}, notes: {},
+  reset() { this.ms = {}; this.notes = {}; },
+  add(name, since) { this.ms[name] = (this.ms[name] ?? 0) + performance.now() - since; },
+  show() {
+    const panel = $('workTiming');
+    if (!this.on || !panel) return;
+    const frames = this.notes.frames || 1;
+    const each = name => name in this.ms ? `${name} ${(this.ms[name] / frames).toFixed(1)}` : '';
+    panel.textContent = [
+      Object.entries(this.notes).map(([name, value]) => `${name} ${value}`).join(' / '),
+      Object.entries(this.ms).map(([name, value]) => `${name} ${Math.round(value)}ms`).join(' / '),
+      `ms per frame: ${['read', 'wait', 'track', 'paint', 'write', 'draw'].map(each).filter(Boolean).join(' / ')}`,
+    ].join('\n');
+    panel.hidden = false;
+  },
+};
+
 async function analyzeSourceFrames(session, frameCount, rate) {
   const width = Math.min(640, v.videoWidth);
   const height = Math.round(v.videoHeight * width / v.videoWidth);
@@ -11144,7 +11167,9 @@ async function analyzeSourceFrames(session, frameCount, rate) {
       if (decoded && decoded.timestamp !== lastTimestamp) {
         lastCanvas = decoded.canvas;
         lastTimestamp = decoded.timestamp;
+        const tracked = performance.now();
         const { rotationPatch, ...entry } = trackFrame(index / rate, lastCanvas);
+        workTiming.add('analysisTrack', tracked);
         patches.push(rotationPatch);
         frames.set(index, entry);
       }
@@ -11177,14 +11202,18 @@ async function getDriveAnalysis(file, session, frameCount, rate) {
   const cached = cachedDriveAnalysis;
   if (cached && cached.file === file && cached.car === selectedCar && cached.tilt === tilt &&
       cached.frameCount === frameCount && cached.rate === rate && cached.sourceStart === sourceStart) {
+    workTiming.notes.analysis = 'kept';
     return cached.frames;
   }
   cachedDriveAnalysis = null;
   const car = selectedCar;
   const key = driveAnalysisKey(car, tilt, frameCount, rate, sourceStart);
   const previous = activeEdit?.file === file ? activeEdit.previous?.analysis : null;
+  const began = performance.now();
   const frames = previous?.version === historyAnalysisVersion && previous.key === key && previous.frames?.size
     ? previous.frames : await analyzeSourceFrames(session, frameCount, rate);
+  workTiming.add('analysis', began);
+  if (frames === previous?.frames) workTiming.notes.analysis = 'kept';
   // These entries contain tracking and effect inputs without decoded images or sprites.
   cachedDriveAnalysis = { file, car, tilt, frameCount, rate, sourceStart, frames };
   return frames;
@@ -11463,9 +11492,18 @@ async function exportFrameByFrame(originalFile) {
     const driveStart = outputIndex / rate;
     let index = 0, nextProgressAt = 0;
     let source = null;
+    const drawBegan = performance.now();
+    let mark = drawBegan;
+    const lap = name => {
+      workTiming.add(name, mark);
+      mark = performance.now();
+    };
+    workTiming.notes.way = 'frames';
     for await (const sample of session.frames(frameCount)) {
       if (index >= frameCount) break;
+      lap('read');
       await paceFrame();
+      lap('wait');
       const time = index / rate;
       if (sample) {
         source = sample.canvas;
@@ -11473,9 +11511,12 @@ async function exportFrameByFrame(originalFile) {
       if (!source) throw new Error('No source video frame could be decoded');
       if (index === 0) showWorkProgress('drawingEffects', 0, 'draw');
       trackDriveFrame(index, time, source);
+      lap('track');
       const frame = renderer.prepare(time);
       renderer.paintRecording(ctx, frame, { source, copyPreview: true, introElapsed: time * 1000 });
+      lap('paint');
       await session.addFrame(outputIndex++);
+      lap('write');
       index++;
       if (time >= nextProgressAt) {
         showWorkProgress('drawingEffects', Math.round(index / frameCount * 100), 'draw');
@@ -11484,6 +11525,9 @@ async function exportFrameByFrame(originalFile) {
       }
     }
     if (index !== frameCount) throw new Error('Input ended before all output frames were written');
+    workTiming.add('draw', drawBegan);
+    workTiming.notes.frames = frameCount;
+    const finishBegan = performance.now();
     showWorkProgress('finishingVideo', null, 'finish');
     timeline.finish();
     trackDriveFrame = null;
@@ -11499,6 +11543,7 @@ async function exportFrameByFrame(originalFile) {
     session = null;
     releaseCanvas(canvas);
     setUiText(progress, await completeVideoExport(originalFile, driveStart, sourceStart, cutaway?.cuts));
+    workTiming.add('finish', finishBegan);
     return true;
   } finally {
     frameExportInProgress = false;
@@ -11517,12 +11562,16 @@ async function analyzeAndExport(originalFile) {
     if (await exportFrameByFrame(originalFile)) return;
   } catch (error) {
     console.warn('Frame export failed, falling back to real-time recording:', error);
+    workTiming.notes.failed = String(error?.message ?? error).slice(0, 80);
     preparedMp4 = null;
     resetCameraTimeline();
     releaseAnalysisImages({ keepBackground: true });
     driveTrack = null;
   }
+  workTiming.notes.way = 'playback';
+  const began = performance.now();
   await exportInRealTime(originalFile);
+  workTiming.add('draw', began);
 }
 
 function openRealtimeRecorder(canvas, type, rate, openingFrame) {
@@ -11645,6 +11694,7 @@ async function exportInRealTime(originalFile) {
       function tick(_, metadata) {
         if (v.ended || v.paused) return;
         try {
+          workTiming.notes.frames = (workTiming.notes.frames ?? 0) + 1;
           const time = metadata?.mediaTime ?? v.currentTime;
           const shouldTrack = time - lastSample >= interval * .85;
           if (shouldTrack) {
@@ -12152,17 +12202,24 @@ $('analyze').onclick = async () => {
     scrollToPreview($('box'), 'instant');
     await holdPreparationPreview();
     await videoSource.reset();
+    workTiming.reset();
+    workTiming.notes.video = `${v.videoWidth}x${v.videoHeight} ${v.duration.toFixed(1)}s`;
+    let began = performance.now();
     if (cachedBackground?.file !== originalFile) {
       showWorkProgress('preparingBackground', 0, 'prepare', 0, 25);
       cachedBackground = { file: originalFile, frame: await buildBackground() };
     }
+    workTiming.add('background', began);
     backgroundFrame = cachedBackground.frame;
+    began = performance.now();
     if (selectedCar.time > .05) {
       showWorkProgress('checkingEarlierFrames', 0, 'prepare', 25, 50);
       selectionPath = await backtrackSelection(selectedCar, backgroundFrame);
     }
+    workTiming.add('earlier', began);
     await loadCardWordmark();
     await analyzeAndExport(originalFile);
+    workTiming.show();
     if (preparedMp4) {
       finishedPhase = 'complete';
       rememberFinishedEdit(originalFile);
