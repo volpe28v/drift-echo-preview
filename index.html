@@ -822,6 +822,7 @@ input[type=range] { width: 100%; height: 34px; margin: 0; accent-color: var(--in
       <button id="replayRoadSeat" type="button" aria-pressed="false" data-i18n="replayRoadSeat">車なし</button>
       <button id="replayWheelSeat" type="button" aria-pressed="false" data-i18n="replayWheelSeat">後輪の横</button>
       <button id="replayRearSeat" type="button" aria-pressed="false" data-i18n="replayRearSeat">後ろ</button>
+      <button id="replayTandemSeat" type="button" aria-pressed="false" data-i18n="replayTandemSeat">追走</button>
     </div>
     <div id="replayStage" class="replayStage">
       <canvas id="replayCanvas" width="1280" height="720" aria-label="ラジコンの走行を再現した3Dリプレイ" data-i18n-aria-label="replayCanvas"></canvas>
@@ -1254,6 +1255,7 @@ const uiStrings = {
   replayDriverSeat: ["運転席", "Driver"],
   replayRoadSeat: ["車なし", "No car"],
   replayRearSeat: ["後ろ", "Rear"],
+  replayTandemSeat: ["追走", "Chase car"],
   replayWheelSeat: ["後輪の横", "Rear wheel"],
   replayRotationComparison: ["前方の補正を比較", "Compare heading corrections"],
   replayBeforeRotation: ["画像補正前", "Before image correction"],
@@ -9000,6 +9002,9 @@ function replaySteerAt(course, time) {
   return Math.max(-limit, Math.min(limit, angle)) * Math.min(1, Math.hypot(vx, vz) / .6);
 }
 
+// The chasing car's paint, apart from any the car ahead wears.
+const replayChaserPaint = '#3d4a57';
+
 // How far each view leans into a bend, relative to how far the body rolls out of it.
 const replayViewLean = { onboard: 1, road: 1, rear: -1, chase: .2 };
 
@@ -9040,8 +9045,49 @@ function replayTrailAt(course, time) {
   return Math.atan2(z, x);
 }
 
+// A second car chases the first through the same line, as two cars drift in tandem: it takes each place and angle
+// a moment after the car ahead, closes up to its door while that one slides deep, and drops back as it straightens.
+// Before the car ahead has driven that far, the chaser waits in line behind where it set off.
+function replayChaserAt(course, time, carScale) {
+  const { points } = course;
+  const lead = replayPoseAt(course, time);
+  let slide = 0;
+  for (const ago of [0, .15, .3, .45]) {
+    const past = replayPoseAt(course, time - ago);
+    if (Number.isFinite(past.travel)) slide += Math.abs(Math.sin(past.heading - past.travel)) / 4;
+  }
+  const room = (1.75 - .65 * Math.min(1, slide / .6)) * carScale;
+  const behind = lead.distance - room;
+  const first = points[0];
+  if (behind <= first.distance) {
+    const back = first.distance - behind;
+    return { ...first, x: first.x - Math.cos(first.heading) * back, z: first.z - Math.sin(first.heading) * back, roll: 0, pitch: 0 };
+  }
+  let low = 0, high = points.length - 1;
+  while (low < high) {
+    const middle = Math.ceil((low + high) / 2);
+    if (points[middle].distance <= behind) low = middle;
+    else high = middle - 1;
+  }
+  const from = points[low], to = points[Math.min(points.length - 1, low + 1)];
+  const span = to.distance - from.distance;
+  return replayPoseAt(course, span > 0 ? from.t + (to.t - from.t) * (behind - from.distance) / span : from.t);
+}
+
 function replayCameraAt(course, time, view, orbit, carScale, look, width, height) {
   const pose = replayPoseAt(course, time);
+  if (view === 'tandem') {
+    // The chaser's driver keeps the eyes on the car ahead, as far as the head turns.
+    const rider = replayChaserAt(course, time, carScale);
+    const { up, pitch, lens } = replayMounts.onboard;
+    // A little behind the driver's seat, so the bonnet stays in the picture while the eyes follow the car ahead.
+    const along = -.06 * carScale;
+    const eyeX = rider.x + Math.cos(rider.heading) * along, eyeZ = rider.z + Math.sin(rider.heading) * along;
+    const toward = mixReplayAngle(rider.heading, Math.atan2(pose.z - eyeZ, pose.x - eyeX), 1) - rider.heading;
+    const glance = Math.max(-1.1, Math.min(1.1, toward * .85 + (look ? look.yaw : 0)));
+    return { ...aimedReplayCamera(pose, eyeX, up * carScale, eyeZ, rider.heading + glance, pitch + (look ? look.pitch : 0),
+      -(rider.roll ?? 0), lens * Math.max(width, height * 1.1)), rider };
+  }
   if (view === 'placed') {
     const { eye: [x, y, z], yaw, pitch, tilt, lens } = orbit;
     return aimedReplayCamera(pose, x, y, z, yaw, pitch, tilt, lens * Math.max(width, height * 1.1));
@@ -9089,7 +9135,7 @@ function drawDriveReplay(ctx, course, time, view, orbit, floor, carScale = 1, ca
   const { width, height } = ctx.canvas;
   const near = .12, reach = 34;
   const cameraAt = moment => replayCameraAt(course, moment, view, orbit, carScale, look, width, height);
-  const { camera, pose, eyeX, eyeHeight, eyeZ, yaw, tilt, tiltCos, tiltSin, pitch, focal } = cameraAt(time);
+  const { camera, pose, eyeX, eyeHeight, eyeZ, yaw, tilt, tiltCos, tiltSin, pitch, focal, rider } = cameraAt(time);
 
   function drawPath(vertices, closed) {
     ctx.beginPath();
@@ -9187,7 +9233,18 @@ function drawDriveReplay(ctx, course, time, view, orbit, floor, carScale = 1, ca
     distance: (pose.distance ?? 0) / carScale, open: view === 'onboard', hidden, roll: pose.roll ?? 0, pitch: pose.pitch ?? 0,
     smoke: smoke ? replaySmokeAt(smoke, time, camera, carScale) : [],
     light: garage ? garage.lightAt(pose.x, pose.z) : [1, 1, 1], lit: lights,
-  })) return;
+  })) {
+    if (!rider) return;
+    // The car the view rides in, opened above the doors like the driver's seat, in front of everything else.
+    const cos = Math.cos(rider.heading), sin = Math.sin(rider.heading);
+    car.paint(ctx, ([along, y, across]) => camera(rider.x + (cos * along - sin * across * breadthScale) * carScale, y * carScale,
+      rider.z + (sin * along + cos * across * breadthScale) * carScale), {
+      focal, near, reach, heading: rider.heading, paint: replayChaserPaint, steer: 0, distance: (rider.distance ?? 0) / carScale,
+      open: true, hidden: false, roll: rider.roll ?? 0, pitch: rider.pitch ?? 0, smoke: [],
+      light: garage ? garage.lightAt(rider.x, rider.z) : [1, 1, 1], lit: false,
+    });
+    return;
+  }
 
   if (hidden) return;
 
@@ -9237,12 +9294,12 @@ function drawDriveReplay(ctx, course, time, view, orbit, floor, carScale = 1, ca
 }
 
 function createDriveReplayViewer({ panel, canvas, onboard, chase, orbitButton, watchButton, spots, broadcastSpot, sofaSpot, walkSpot, trackCar,
-  orbitHelp, seats, driverSeat, roadSeat, wheelSeat, rearSeat,
+  orbitHelp, seats, driverSeat, roadSeat, wheelSeat, rearSeat, tandemSeat,
   original, corrected, rotationComparison, play, seek, timeLabel, carSize, carSizeValue, carType, realColor, realColorStatus, carLights, backdropChoice,
   status, video, driveStart }) {
   const views = { chase, onboard, orbit: orbitButton, watch: watchButton };
   const spotButtons = { broadcast: broadcastSpot, sofa: sofaSpot, walk: walkSpot };
-  const seatButtons = { onboard: driverSeat, road: roadSeat, wheel: wheelSeat, rear: rearSeat };
+  const seatButtons = { onboard: driverSeat, road: roadSeat, wheel: wheelSeat, rear: rearSeat, tandem: tandemSeat };
   const headingModes = { before: original, points: corrected };
   let stage = { full: false, turned: false };
   let loadCourse, course, context, frame, renderedAt, playLabel, background, floor, backdrop, car, smokeSettings, smoke;
@@ -10053,7 +10110,7 @@ const driveReplayViewer = createDriveReplayViewer({
   watchButton: $('replayWatch'), spots: $('replaySpots'), broadcastSpot: $('replayBroadcast'), sofaSpot: $('replaySofa'), walkSpot: $('replayWalk'),
   trackCar: $('replayTrackCar'),
   orbitButton: $('replayOrbit'), orbitHelp: $('replayOrbitHelp'),
-  seats: $('replaySeats'), driverSeat: $('replayDriverSeat'), roadSeat: $('replayRoadSeat'), wheelSeat: $('replayWheelSeat'), rearSeat: $('replayRearSeat'),
+  seats: $('replaySeats'), driverSeat: $('replayDriverSeat'), roadSeat: $('replayRoadSeat'), wheelSeat: $('replayWheelSeat'), rearSeat: $('replayRearSeat'), tandemSeat: $('replayTandemSeat'),
   original: $('replayBeforeRotation'), corrected: $('replayAfterRotation'), rotationComparison: $('replayRotationComparison'),
   play: $('replayPlay'), seek: $('replaySeek'), timeLabel: $('replayTime'), status: $('replayStatus'),
   carSize: $('replayCarSize'), carSizeValue: $('replayCarSizeValue'),
