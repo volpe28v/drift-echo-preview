@@ -530,7 +530,11 @@ input[type=range] { width: 100%; height: 34px; margin: 0; accent-color: var(--in
 }
 .driveReplayTransport input, .driveReplaySize input { width: 100%; margin: 0; }
 .driveReplayTransport { grid-template-columns: auto minmax(0, 1fr) 5ch auto; }
-.replayFullOpen { overflow: hidden; }
+.replayFullOpen, .replayFullOpen body { overflow: hidden; overscroll-behavior: none; }
+.replayFullOpen body { position: fixed; top: var(--garage-page-top); width: 100%; }
+.replayStage.replayFull { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.replayStage.replayFull canvas, .replayStage.replayFull .gFloat { touch-action: none; }
+.replayStage.replayFull .garageTray { overscroll-behavior: contain; }
 .replaySaving { margin-top: 12px; gap: 8px; }
 .replaySaving button { flex: 1 1 auto; }
 .replayStage.replayFull {
@@ -565,20 +569,6 @@ input[type=range] { width: 100%; height: 34px; margin: 0; accent-color: var(--in
 .replayCarType { display: flex; align-items: center; gap: 12px; }
 .replayCarLook .zoomOption { margin: 0; font-size: inherit; }
 .driveReplaySize output { text-align: right; white-space: nowrap; }
-@media (min-width: 760px) {
-  .outputPlayback:has(.driveReplay[open]) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 8px;
-    padding: 0 8px 8px;
-    align-items: start;
-  }
-  .outputPlayback:has(.driveReplay[open]) .videoBox,
-  .outputPlayback:has(.driveReplay[open]) .driveReplay { margin: 0; }
-}
-@media (max-width: 759px) {
-  .outputPlayback:has(.driveReplay[open]) { --viewer-max-height: 38vh; }
-}
 .localNote {
   display: flex;
   align-items: center;
@@ -620,7 +610,7 @@ input[type=range] { width: 100%; height: 34px; margin: 0; accent-color: var(--in
   .app { padding-inline: 8px; }
   .masthead { min-height: 58px; }
   .studioNavigation { gap: 0 10px; }
-  .fileLabel, .primary, .saveActions button, .modeTab { min-height: 48px; }
+  .fileLabel, .primary, .saveActions > button, .modeTab { min-height: 48px; }
   .controlSheet p, .status, .controlSheet p.status { font-size: 14px; }
   .setting {
     grid-template-columns: minmax(0, 1fr) auto;
@@ -632,9 +622,125 @@ input[type=range] { width: 100%; height: 34px; margin: 0; accent-color: var(--in
   .setting .value { grid-area: 1 / 2; }
 }
 .workTiming{margin:8px 0;padding:8px;font:12px/1.5 ui-monospace,monospace;white-space:pre-wrap;word-break:break-word;color:#e8e4da;background:#fff1;border-radius:6px}
+
+#driveReplay { margin: 8px 0 0; padding: 0; border: 0; }
+#driveReplay .garageEntry {
+  display: grid;
+  grid-template-columns: minmax(0, 164px) auto 24px;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(8px, 3vw, 22px);
+  padding: 0 clamp(12px, 4vw, 24px) 0 0;
+  border-radius: 10px;
+  background: #101419;
+  color: #fff9ef;
+  overflow: hidden;
+  font: 800 clamp(16px, 4.6vw, 21px)/1.3 system-ui, sans-serif;
+}
+#driveReplay .garageEntry::after { content: none; }
+.garageDoor { width: 100%; height: 84px; max-width: 164px; justify-self: end; }
+.garageLabel { display: grid; gap: 4px; padding-block: 12px; }
+.garageLabel small { color: #ffb35c; font: 700 11px/1.2 monospace; letter-spacing: .16em; }
+.garageArrow { width: 24px; color: #ffb35c; }
+@media (prefers-reduced-motion: no-preference) {
+  .garageArrow, .garageShutter { transition: transform .25s ease-out; }
+  .garageEntry:is(:hover,:focus-visible,:active) .garageShutter { transform: translateY(-13px); }
+  .garageEntry:is(:hover,:focus-visible,:active) .garageArrow { transform: translateX(4px); }
+}
+#driveReplay :is(.driveReplayViews,#replayOrbitHelp,#replayFull),#driveReplay [hidden]{display:none!important}
+#replayStage .gFloat,#replayStage .gTip,#replayStage .garageTray{position:absolute;color:#faf8ef;background:#12181be0;border:1px solid #ffffff38;backdrop-filter:blur(10px);border-radius:24px;box-shadow:0 4px 14px #0002}
+#replayStage .gFloat{padding:0 18px;font-weight:600}
+.gBack,.gMap,.gSeat{top:max(12px,env(safe-area-inset-top))}
+.gBack{left:max(14px,env(safe-area-inset-left))}
+.gMap::before { content: ""; position: absolute; inset: -14px -18px; }
+.gFocusCar { left: max(14px,env(safe-area-inset-left)); bottom: max(14px,env(safe-area-inset-bottom)); }
+.gMap,.gTime{right:max(14px,env(safe-area-inset-right))}
+.gTime{bottom:max(14px,env(safe-area-inset-bottom))}
+.gSeat{left:50%;transform:translateX(-50%)}
+#replayStage .gTip{top:14px;left:50%;transform:translateX(-50%);padding:10px 15px;font-size:13px;pointer-events:none;text-align:center}
+#replayStage .garageTray{right:max(12px,env(safe-area-inset-right));top:12px;max-height:calc(100% - 24px);overflow:auto;width:min(390px,80%);padding:18px;z-index:4;--ink:white;--muted:#ddd;--sheet:#303639}
+#replayStage .garageTray:has(.time:not([hidden])){top:auto;bottom:12px}
+#replayStage .garageTray button,#replayStage .garageTray select{background:#ffffff16;color:white;border:1px solid #ffffff33;border-radius:12px;padding:6px 12px}
+#replayStage .garageTray select option{color:#222}
+#replayStage .garageTray button:is(:hover,[aria-pressed=true]){background:#ffca76;color:#181916}
+.garageClose{float:right;width:44px;font-size:22px!important}
+.gPage strong{display:block;line-height:44px;color:#ffca76}
+.garageGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:12px 0}
+#replayStage .garageTray .driveReplayTransport{position:static;grid-template-columns:auto 1fr auto;margin:10px 0}
+#replayStage .garageTray input{accent-color:#ffca76}
+#replayStage .garageTray p{color:#eee;font-size:13px}
+
+#replayStage:not(.replayFull) :is(.gTip,.gFloat,.garageTray){display:none}
+#replayStage .garageTray .replayCarType {color:#eee}
+#replayStage .garageTray .driveReplaySize {grid-template-columns:auto 1fr 6em}
+#replayStage .garageTray .zoomOption {color:#f5f3ed}
+#replayStage .garageTray .gPage.time button[data-rate]{margin:2px}
+
+/* Garage entry, before the replay clock starts. */
+#replayStage.choosingCar > :not(.garageSetup) { visibility: hidden; }
+.garageSetup {
+  position:absolute; inset:0; z-index:6; display:grid; grid-template-columns:1fr minmax(285px,40%);
+  background:#101417; color:#f7f5ee; text-align:left; font-family:system-ui,sans-serif;
+}
+.carDisplay {
+  position:relative; min-width:0; min-height:0; display:grid; place-items:center;
+  background:radial-gradient(ellipse at 50% 55%,#725b47 0%,transparent 63%),
+    linear-gradient(#131719,#303238 55%,#554c43 56%,#181a1b);
+}
+#replayStage .carDisplay .carPreview { width:100%; height:auto; max-height:100%; object-fit:contain; }
+#replayStage .setupExit { position:absolute; top:12px; left:max(12px,env(safe-area-inset-left)); padding:0 18px; border:1px solid #ffffff40; border-radius:25px; color:white; background:#12161acc; }
+.carForm {
+  min-height:0; overflow:auto; overscroll-behavior:contain; padding:clamp(14px,3vw,36px);
+  padding-right:max(16px,env(safe-area-inset-right)); display:flex; flex-direction:column; justify-content:safe center;
+  background:linear-gradient(145deg,#24292e,#111519); border-left:1px solid #ffffff21;
+}
+.carForm > * {flex-shrink:0}
+.carForm small {color:#ffc274; font:700 11px monospace; letter-spacing:.16em}
+#replayStage .carForm h2 {color:white; font:750 clamp(20px,3vw,30px)/1.25 system-ui; margin:6px 0 16px}
+#garageModel { width:100%; background:#30363b; color:white; border:1px solid #ffffff40; border-radius:9px; padding:0 10px; min-height:44px; font-size:16px; }
+.paintName {margin-top:14px;font-size:14px;color:#e5e6e8}
+.garageSwatches {display:grid;grid-template-columns:repeat(7,1fr);margin:4px 0 14px}
+#replayStage .garageSwatches button {display:grid;place-items:center;min-width:0;min-height:44px;padding:0;background:none;border:none;touch-action:manipulation}
+.garageSwatches button::before {content:"";width:clamp(23px,3.5vw,34px);aspect-ratio:1;border-radius:50%;background:var(--body-color);box-shadow:inset 0 2px 3px #ffffff50,inset 0 -3px 4px #0004;border:1px solid #ffffff36}
+.garageSwatches button[aria-pressed=true]::before {outline:2px solid #ffc274;outline-offset:2px}
+#replayStage .startDrive {min-height:48px; border:0; border-radius:10px; background:#ffbf68; color:#161919; font-size:16px; font-weight:750}
+.startDrive::after {content:"  →";margin-left:8px}
+@media(max-height:360px) {
+  #replayStage .carForm h2 {margin:3px 0 9px}
+  .paintName {margin-top:6px}
+  .carForm .garageSwatches {margin:0 0 7px}
+}
+.garageSwatches button { -webkit-tap-highlight-color:transparent; }
+#replayStage .garageSetup .carForm { padding-left:clamp(14px,2.5vw,36px); }
+#replayStage .useCutout {
+  display:flex; align-items:center; justify-content:center; gap:9px; margin-bottom:12px;
+  border-radius:10px; border:1px solid #ffffff45; background:#ffffff09; color:white; font-weight:600;
+}
+.useCutout::before { content:""; width:16px; height:16px; border:1px solid currentColor; border-radius:5px; }
+#replayStage .useCutout[aria-pressed=true] { border-color:#ffc274; color:#ffc274; background:#ffc27412; }
+.useCutout[aria-pressed=true]::before { content:"✓"; line-height:16px; }
+.cutoutNotice { position:absolute; bottom:12px; max-width:92%; padding:8px 14px; border-radius:10px; background:#0d1115ed; color:white; font-size:13px; }
+#replayStage .startDrive:disabled { opacity:.48; }
+.carForm:has(.useCutout:not([hidden])) .garageSwatches {margin-bottom:5px}
+.carDisplay { touch-action:none; }
+.carPager {
+  position:absolute; bottom:max(14px,env(safe-area-inset-bottom)); display:flex;
+  align-items:center; gap:7px; pointer-events:none;
+}
+.carPager span { width:6px; height:6px; border-radius:6px; background:#ffffff59; }
+.carPager .current { width:18px; background:#ffc274; }
+.carPager::before, .carPager::after {
+  content:""; width:6px; height:6px; border:solid #ffffffe0; border-width:0 1.5px 1.5px 0;
+  transform:rotate(135deg); margin:0 6px;
+}
+.carPager::after { transform:rotate(-45deg); }
+.carDisplay:has(.cutoutNotice:not([hidden])) .carPager { visibility:hidden; }
+@media (orientation:portrait) {
+  #replayStage:fullscreen .garageSetup { grid-template-columns:1fr; grid-template-rows:minmax(0,1fr) minmax(300px,45%); }
+}
 </style>
 </head>
-<body>
+<body><section id="demoLanding" style="text-align:center;padding:36px 16px;background:#14201f;color:#ffcc78"><div style="font:600 13px monospace;letter-spacing:3px">DRIFT ECHO　/　1:28</div><div style="font:bold 40px system-ui;color:white;margin:3px 0 16px">GARAGE</div><button id="launchDemo" disabled style="background:#ffcc78;color:#162120;border-radius:28px;font-weight:bold;padding:15px 30px">読み込み中…</button><p style="color:#eee;font-size:13px">動画選択は不要です。横向きがおすすめです。<br>左で歩く・右で見回す・車をタップして乗車</p><noscript>JavaScriptが使えるブラウザで開いてください。</noscript></section>
 <main class="app">
 <div id="studio" class="studio">
 <header class="masthead">
@@ -802,8 +908,55 @@ input[type=range] { width: 100%; height: 34px; margin: 0; accent-color: var(--in
   </div></div>
 </div>
 <pre id="workTiming" class="workTiming" hidden></pre>
+</div>
+<div class="controlSheet">
+  <h2 id="outputHeading" data-i18n="videoReady">完成動画</h2>
+  <div id="outputPreviewStatus" class="status" role="status"></div>
+<div class="row saveActions">
+  <button id="webm" type="button" class="primary" disabled data-i18n="save">動画を保存</button>
+  <button id="adjustOutput" type="button" hidden data-i18n="readjust">設定を調整して作り直す</button>
 <details id="driveReplay" class="driveReplay toolDetails" hidden>
-  <summary data-i18n="replayTitle">3Dリプレイ</summary>
+  <summary class="garageEntry">
+    <svg class="garageDoor" aria-hidden="true" viewBox="0 0 150 84" preserveAspectRatio="xMidYMid slice">
+      <defs>
+        <linearGradient id="bayWall" x2="0" y2="1">
+          <stop stop-color="#13171b"/><stop offset=".64" stop-color="#ffa94d"/><stop offset="1" stop-color="#372626"/>
+        </linearGradient>
+        <linearGradient id="bayFloor" x2="0" y2="1">
+          <stop stop-color="#b76435"/><stop offset="1" stop-color="#101419"/>
+        </linearGradient>
+        <linearGradient id="bayFade">
+          <stop stop-color="#101419" stop-opacity="0"/><stop offset="1" stop-color="#101419"/>
+        </linearGradient>
+        <pattern id="slats" width="6" height="6" patternUnits="userSpaceOnUse">
+          <path fill="#2c3238" d="M0 0h6v6H0z"/><path stroke="#13171b" d="M0 5H6"/>
+        </pattern>
+      </defs>
+      <path fill="url(#bayWall)" d="M10 0h123v64H10z"/>
+      <path fill="url(#bayFloor)" d="M10 61h123l24 23H-12z"/>
+      <path stroke="#ffda8b" stroke-width="2" d="M17 33v26m107-26v26M39 29h63"/>
+      <path fill="#0b0e12" d="M0 0h14v63L0 70zm129 0h21v71l-21-8z"/>
+      <path stroke="#f6b454" d="M29 62 5 84m106-22 25 22"/>
+      <ellipse fill="#160e11" cx="70" cy="64" rx="48" ry="4"/>
+      <path fill="#101319" stroke="#fdb65a" d="M29 62v-12l4-5 10-2 8-9q18-4 38 0l9 9 10 2 4 5v12Z"/>
+      <path fill="#5b4434" d="m49 43 6-8q16-2 31 0l7 8z"/>
+      <path stroke="#0a0e12" stroke-width="3" d="M33 40h74m-62 0v6m51-6v6"/>
+      <path fill="#040609" d="M32 54h77v11H32z"/>
+      <path stroke="#d52c19" stroke-width="6" d="M35 51h21m28 0h21"/>
+      <path stroke="#ffac83" stroke-width="2" d="M35 50h21m28 0h21"/>
+      <path fill="#ff4121" opacity=".35" d="M37 66h17l-5 16H18zm50 0h16l20 16H92z"/>
+      <path fill="#8e9497" d="M63 54h14v5H63z"/>
+      <g class="garageShutter">
+        <path fill="url(#slats)" d="M13 -16h117v40H13z"/>
+        <path stroke="#121519" stroke-width="3" d="M13 24h117"/>
+      </g>
+      <path fill="url(#bayFade)" d="M119 0h31v84h-31z"/>
+    </svg>
+    <span class="garageLabel"><small>3D REPLAY</small><span data-i18n="replayTitle">ガレージへ</span></span>
+    <svg class="garageArrow" aria-hidden="true" viewBox="0 0 28 24">
+      <path stroke="currentColor" fill="none" stroke-width="2" d="M1 12h24M16 3l9 9-9 9"/>
+    </svg>
+  </summary>
   <audio id="replayClock" preload="auto"></audio>
   <div class="driveReplayBody">
     <div class="row driveReplayViews" role="group" aria-label="カメラ視点" data-i18n-aria-label="replayViews">
@@ -861,13 +1014,6 @@ input[type=range] { width: 100%; height: 34px; margin: 0; accent-color: var(--in
     <p id="replayStatus" class="status" role="status"></p>
   </div>
 </details>
-</div>
-<div class="controlSheet">
-  <h2 id="outputHeading" data-i18n="videoReady">完成動画</h2>
-  <div id="outputPreviewStatus" class="status" role="status"></div>
-<div class="row saveActions">
-  <button id="webm" type="button" class="primary" disabled data-i18n="save">動画を保存</button>
-  <button id="adjustOutput" type="button" hidden data-i18n="readjust">設定を調整して作り直す</button>
   <span hidden><button id="csv" disabled>CSV</button><button id="png" disabled>PNG</button></span>
 </div>
 <div id="saveStatus" class="status" role="status"></div>
@@ -1238,7 +1384,26 @@ const uiStrings = {
   videoAlt: ["完成した動画", "Finished video"],
   videoReady: ["完成動画", "Finished video"],
   save: ["動画を保存", "Save video"],
-  replayTitle: ["3Dリプレイ", "3D replay"],
+  replayTitle: ["ガレージへ", "Enter Garage"],
+  garageChoose: ["車を選ぶ", "Choose your car"],
+  garageStart: ["走行スタート", "Start drive"],
+  paint_original: ["動画のボディデザイン", "Body design from video"],
+  paint_auto: ["ボディカラー · 自動", "Paint · Auto"],
+  paint_white: ["パールホワイト", "Pearl white"],
+  paint_black: ["グラファイト", "Graphite"],
+  paint_red: ["レーシングレッド", "Racing red"],
+  paint_orange: ["サンセットオレンジ", "Sunset orange"],
+  paint_blue: ["コバルトブルー", "Cobalt blue"],
+  paint_purple: ["ディープパープル", "Deep purple"],
+  garageBench: ["ピットマット", "Pit mat"],
+  garageRide: ["車に乗る", "Get in"],
+  garageFocusCar: ["車を見る", "Follow car"],
+  garageMap: ["移動", "Places"],
+  garageTime: ["時間", "Time"],
+  garageSave: ["撮影", "Record"],
+  garageExit: ["退出", "Exit"],
+  garageSeat: ["視点変更", "Camera"],
+  garageHelp: ["左で歩く　右で見回す　床や物をタップ", "Left to walk · Right to look · Tap the floor or objects"],
   replayViews: ["カメラ視点", "Camera views"],
   replayDrone: ["ドローン", "Drone"],
   replayDroneHelp: ["ドラッグで向きを、左下のスティックで距離を変えられます。車をタップすると後ろから追いかけ、もう一度タップすると離れます。", "Drag to turn, and use the stick at the lower left to come closer. Tap the car to follow behind it, and tap again to let it go."],
@@ -1297,11 +1462,11 @@ const uiStrings = {
   replayGarageDay: ["コンクリートのガレージ（朝）", "Concrete garage (morning)"],
   replayGarageWood: ["木造のガレージ", "Timber garage"],
   replayBackdropVideo: ["動画の色", "Colors from the video"],
-  replayRealColor: ["実車の色を使う", "Use the real car's colors"],
+  replayRealColor: ["動画の切り抜きを使う", "Use video cutout"],
   replayCarLights: ["ライト", "Lights"],
   replayChaseCar: ["追走の車", "Chase car"],
-  replayReadingColor: ["動画から色を読み取っています…", "Reading colors from the video…"],
-  replayNoColor: ["車がはっきり写った場面がなく、色を読み取れませんでした。", "No clear view of the car was found, so its colors could not be read."],
+  replayReadingColor: ["車体の模様を読み取り中…", "Reading colors from the video…"],
+  replayNoColor: ["切り抜きを反映できませんでした。別の色を選んでください。", "No clear view of the car was found, so its colors could not be read."],
   replayPlayFailed: ["再生できませんでした。もう一度お試しください。", "Playback could not start. Please try again."],
   replayMissingPosition: ["車体の位置がわかるまで、直前の姿勢を表示しています。", "Holding the last known pose while tracking is unavailable."],
   replayUnavailable: ["軌跡または車体の向きを十分に検出できず、3Dリプレイを作成できません。", "There is not enough position or heading data to create a 3D replay."],
@@ -5743,6 +5908,48 @@ async function readReplayLivery({ file, samples, course, projection, tilt, backg
   }
 }
 
+// If the video cannot be matched to this mesh, orient the selected cutout
+// nose-right and extend its masked edges, never the surrounding track.
+function replayCutoutLivery({ sprite, introSprite, heading, shape }) {
+  if (introSprite?.canvas?.width) sprite = introSprite;
+  if (!sprite?.canvas?.width || !sprite.canvas.height || !Number.isFinite(heading) ||
+      !(shape?.length > 0 && shape.breadth > 0)) return null;
+  const { width, height: top } = liveryTop;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = top;
+  const ctx = canvas.getContext('2d');
+  ctx.translate(width/2,top/2);
+  ctx.scale(width/(shape.length*liveryReach.along),top/shape.breadth);
+  ctx.rotate(-heading);
+  ctx.drawImage(sprite.canvas,-sprite.w/2,-sprite.h/2,sprite.w,sprite.h);
+  const rgba = ctx.getImageData(0,0,width,top).data;
+  const colors = new Uint8ClampedArray(width*top*3), weights = new Uint8Array(width*top);
+  let count = 0;
+  for (let i=0; i<weights.length; i++) {
+    if (rgba[i*4+3] < 128) continue;
+    weights[i] = 1;
+    count++;
+    for (let c=0; c<3; c++) colors[i*3+c] = rgba[i*4+c];
+  }
+  if (count < width*top*.12) return null;
+  fillLiveryGaps(colors,weights,width,top);
+  const height = top+liverySide.height;
+  const pixels = new Uint8Array(width*height*4).fill(255);
+  for (let i=0; i<weights.length; i++) {
+    for (let c=0; c<3; c++) pixels[i*4+c] = colors[i*3+c];
+  }
+  // The side strip is shared by both doors. Sample the outer body panels.
+  for (let y=0; y<liverySide.height; y++) {
+    const edge = Math.round((1-y/liverySide.height)*top*.17);
+    for (let x=0; x<width; x++) for (let c=0; c<3; c++) {
+      pixels[((top+y)*width+x)*4+c] = (colors[(edge*width+x)*3+c] +
+        colors[((top-1-edge)*width+x)*3+c])/2;
+    }
+  }
+  return { width, height, pixels };
+}
+
 const replayCarBeltline = .205;
 // The sun stays fixed in the course so highlights travel across the body as the car turns.
 const replaySun = [.42, .80, .43];
@@ -6040,9 +6247,9 @@ function replayLamps(vertices, scale) {
   return { head: middle(4, 1) ?? [.45, .12, .15], tail: middle(5, -1) ?? [-.49, .17, .14] };
 }
 
-function createReplayCar(model) {
+function createReplayCar(model, antialias = true) {
   const canvas = document.createElement('canvas');
-  const gl = canvas.getContext('webgl', { alpha: true, antialias: true, depth: true });
+  const gl = canvas.getContext('webgl', { alpha: true, antialias, depth: true });
   if (!gl || gl.isContextLost()) return null;
   const release = () => gl.getExtension('WEBGL_lose_context')?.loseContext();
   const car = createReplayCarProgram(gl, replayCarVertexShader, replayCarFragmentShader);
@@ -6100,14 +6307,16 @@ function createReplayCar(model) {
 
   // Overlapping clouds are the slowest part to draw. Without the car they are soft enough for half the size.
   // Use one size within a frame, because resizing the canvas stalls playback.
+  let viewportWidth, viewportHeight;
   function startPicture({ width, height }, hidden) {
     const detail = hidden ? .5 : 1;
     const w = Math.ceil(width * detail), h = Math.ceil(height * detail);
-    if (canvas.width !== w || canvas.height !== h) {
-      canvas.width = w;
-      canvas.height = h;
-    }
-    gl.viewport(0, 0, w, h);
+    // Keep one backing store when beams, smoke and the other car share a frame.
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
+    viewportWidth = w;
+    viewportHeight = h;
+    gl.viewport(0, height-h, w, h);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   }
   function measure(carPoint) {
@@ -6191,7 +6400,7 @@ function createReplayCar(model) {
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       ctx.save();
       ctx.globalCompositeOperation = 'color-dodge';
-      ctx.drawImage(canvas, 0, 0, width, height);
+      ctx.drawImage(canvas, 0, 0, viewportWidth, viewportHeight, 0, 0, width, height);
       ctx.restore();
     },
     paint(ctx, carPoint, { focal, near, reach, heading, paint, steer, distance, open, hidden, roll, pitch, smoke, light, lit }) {
@@ -6220,7 +6429,7 @@ function createReplayCar(model) {
 
       if (hidden) {
         drawSmoke(smoke, projection, light, tail);
-        ctx.drawImage(canvas, 0, 0, width, height);
+        ctx.drawImage(canvas, 0, 0, viewportWidth, viewportHeight, 0, 0, width, height);
         return true;
       }
 
@@ -6398,10 +6607,10 @@ function replayGarageWalls(walls, wide) {
 }
 
 // A home garage seen from a palm-sized car: the mat lies on its floor and everything around it is life size.
-function createReplayGarage(course, kind) {
+function createReplayGarage(course, kind, antialias = true) {
   if (!Object.hasOwn(replayGarageStyles, kind)) return null;
   const canvas = document.createElement('canvas'),
-    gl = canvas.getContext('webgl', { alpha: true, antialias: true });
+    gl = canvas.getContext('webgl', { alpha: true, antialias });
   if (!gl || gl.isContextLost()) return null;
   const style = replayGarageStyles[kind];
   // Furniture is drawn at 4.4 units per meter, then scaled so that a 1/28 car (about 16 cm) is one unit long.
@@ -6775,6 +6984,22 @@ function createReplayGarage(course, kind) {
         c.fillStyle = g;
         c.fillRect(0, 0, w, h);
       });
+      put('setupMat', 1500, 1520, 528, 350, (w,h) => {
+        c.fillStyle='#111215';
+        c.fillRect(0,0,w,h);
+        c.strokeStyle='#64656a';
+        c.setLineDash([4,3]);
+        c.lineWidth=1.5;
+        c.strokeRect(7,7,w-14,h-14);
+        c.translate(w/2,h/2);
+        c.transform(1,0,-.24,1,0,0);
+        c.fillStyle='#f4f4ef';
+        c.font='900 114px sans-serif';
+        c.fillText('DRIFT',-36,-48,375);
+        c.fillText('ECHO',30,42,380);
+        c.font='bold 16px sans-serif';
+        c.fillText('1:28   /   GARAGE',50,110);
+      });
       put('pit', 1120, 660, 900, 200, (w, h) => {
         c.fillStyle = '#2a2e33';
         c.fillRect(0, 0, w, h);
@@ -7129,13 +7354,15 @@ function createReplayGarage(course, kind) {
     frame('sunset', x + 1.4, 6.4, 2.6, 3.5);
     frame('photo', x + 4.6, 6.9, 2.6, 1.9);
     frame('plan', x + 4.4, 5, 2, 1.4);
+    // Keep the display cars beside the interactive pit, clear of the walking lane.
+    const displayX = x - 5.6;
     // The pit: spare 1/28 cars, batteries, and a drink, all at true size.
     quad(
       'art',
-      [x - 3.6, .03, 7.1],
-      [x + 3.6, .03, 7.1],
-      [x + 3.6, .03, 5.5],
-      [x - 3.6, .03, 5.5],
+      [displayX - 3.6, .03, 7.1],
+      [displayX + 3.6, .03, 7.1],
+      [displayX + 3.6, .03, 5.5],
+      [displayX - 3.6, .03, 5.5],
       [0, 1, 0],
       [art.pit[0], art.pit[3], art.pit[2], art.pit[1]],
     );
@@ -7145,16 +7372,16 @@ function createReplayGarage(course, kind) {
       ['corvette', '#2d4a4a'],
       ['yaris', '#a32a1f'],
     ].forEach(([type, color], i) => {
-      shadow(x - 2.6 + i * .85, 6.25, .6, 1, .7);
-      addCar(type, x - 2.6 + i * .85, .035, 6.25, 1 / K, color, Math.PI / 2, true);
+      shadow(displayX - 2.6 + i * .85, 6.25, .6, 1, .7);
+      addCar(type, displayX - 2.6 + i * .85, .035, 6.25, 1 / K, color, Math.PI / 2, true);
     });
-    soft(x + 1.15, .3, 6.2, .62, .42, .36, .1, '#17191b', { gloss: .4 });
-    tube([x + 1.15, .1, 6.2], [x + 1.15, -.0, 6.2], .28, '#17191b');
-    torus([x + 1.5, .42, 6.2], .17, .05, '#2a2d30', { gloss: .3, axis: 0 });
-    tube([x + 1, .5, 6.2], [x + .8, 1.1, 6.1], .015, '#b9b9b4', { gloss: .8 });
-    for (let i = 0; i < 3; i++) box(x + 1.95 + i * .2, .12, 6.1, .14, .17, .34, ['#3c6ea0', '#3c6ea0', '#b9772f'][i], { gloss: .3 });
-    tube([x + 2.75, .03, 6.5], [x + 2.75, .53, 6.5], .145, style.accent, { gloss: .9, seg: 22 });
-    tube([x + 2.75, .53, 6.5], [x + 2.75, .55, 6.5], .125, '#c9cac8', { gloss: 1, seg: 22 });
+    soft(displayX + 1.15, .3, 6.2, .62, .42, .36, .1, '#17191b', { gloss: .4 });
+    tube([displayX + 1.15, .1, 6.2], [displayX + 1.15, -.0, 6.2], .28, '#17191b');
+    torus([displayX + 1.5, .42, 6.2], .17, .05, '#2a2d30', { gloss: .3, axis: 0 });
+    tube([displayX + 1, .5, 6.2], [displayX + .8, 1.1, 6.1], .015, '#b9b9b4', { gloss: .8 });
+    for (let i = 0; i < 3; i++) box(displayX + 1.95 + i * .2, .12, 6.1, .14, .17, .34, ['#3c6ea0', '#3c6ea0', '#b9772f'][i], { gloss: .3 });
+    tube([displayX + 2.75, .03, 6.5], [displayX + 2.75, .53, 6.5], .145, style.accent, { gloss: .9, seg: 22 });
+    tube([displayX + 2.75, .53, 6.5], [displayX + 2.75, .55, 6.5], .125, '#c9cac8', { gloss: 1, seg: 22 });
     // Things a visitor the size of the cars can walk up to and use. They stand between the sofa and the mat.
     const floorAt = (a, b) => {
       const [px, , pz] = turn([a, 0, b]);
@@ -7163,23 +7390,34 @@ function createReplayGarage(course, kind) {
     const [aheadX, , aheadZ] = turn([0, 0, 1]),
       facing = Math.atan2(aheadZ, aheadX);
     // On the mat's side of the pit, so that nothing stands in the way of the first look at the car.
-    const [standX, standZ] = floorAt(x + 1.6, 7.6),
+    const benchX = x - .75, benchDepth = 5.39;
+    const droneAt = [x + .08, 6.95], monitorScale = K * .5;
+    const [standX, standZ] = floorAt(x + 1.6, 7.35),
       [rugX, rugZ] = floorAt(x + 1.6, 4.9),
-      [parkX, parkZ] = floorAt(x + 4.6, 6.3),
-      [droneX, droneZ] = floorAt(x - 5.3, 6.4),
-      [screenX, screenZ] = floorAt(x + 7.4, 5.4),
-      [viewerX, viewerZ] = floorAt(x + 6.5, 4.6);
+      [parkX, parkZ] = floorAt(x + 3.12, 6.9),
+      [droneX, droneZ] = floorAt(...droneAt),
+      [screenX, screenZ] = floorAt(x + 4.1, 5.45),
+      [viewerX, viewerZ] = floorAt(x + 3.12, 5.73);
+    const [bx,bz] = floorAt(benchX, benchDepth);
+    // Flush with the floor, just above the rug. The same corners define the touch area.
+    const mw=1.12, md=.74, matY=.034;
+    const corners=[[benchX-mw,benchDepth+md],[benchX+mw,benchDepth+md],
+      [benchX+mw,benchDepth-md],[benchX-mw,benchDepth-md]];
+    const uv=art.setupMat;
+    quad('art',...corners.map(([a,b])=>[a,matY,b]),[0,1,0],[uv[0],uv[3],uv[2],uv[1]]);
+    const world=corners.map(([a,b])=>floorAt(a,b));
     places = {
+      bench: { x:bx, z:bz, at:[bx,.42*K,bz], surface:matY*K,
+        radiusX:Math.abs(world[0][0]-bx), radiusZ:Math.abs(world[0][1]-bz) },
       stand: [standX, standZ],
       park: { x: parkX, z: parkZ, heading: facing },
-      monitor: { x: viewerX, z: viewerZ, at: [screenX, 2.1 * K, screenZ] },
+      monitor: { x: viewerX, z: viewerZ, at: [screenX, 2.1 * monitorScale, screenZ] },
       drone: { x: droneX, z: droneZ, at: [droneX, .7 * K, droneZ] },
       sofa: { x: rugX, z: rugZ, at: [rugX, 1.6 * K, rugZ] },
     };
     // A small quadcopter, parked beside the pit. Its part of the room is left out while it flies.
     {
-      const d = x - 5.3,
-        e = 6.4;
+      const [d,e] = droneAt;
       shadow(d, e, 1.1, 1.1, .6);
       droneRange = [groups.plain.length];
       soft(d, .3, e, .46, .16, .34, .07, '#d9d4c4', { gloss: .35 });
@@ -7194,11 +7432,11 @@ function createReplayGarage(course, kind) {
         }
       droneRange.push(groups.plain.length);
     }
-    // A monitor on a low stand, turned to the sofa.
+    // A monitor on a low stand, turned toward the aisle beside the sofa.
     {
       const sofa = place,
-        tilted = Math.atan2(sofa.s, sofa.c) + .5;
-      at(screenX, screenZ, tilted, K);
+        tilted = Math.atan2(sofa.s, sofa.c) - 2.18;
+      at(screenX, screenZ, tilted, monitorScale);
       shadow(0, 0, 3.4, 1.2, .7);
       box(0, .06, 0, 1.7, .12, .8, '#17191b', { gloss: .3 });
       box(0, .55, .08, .2, .9, .12, '#17191b', { gloss: .3 });
@@ -7617,6 +7855,27 @@ function createReplayGarage(course, kind) {
     }
     return bytes;
   }
+  // Contiguous triangle batches retain the original ordering of transparent surfaces.
+  function batches(data) {
+    const result = [], step = 384 * 3 * values;
+    for (let first = 0; first < data.length; first += step) {
+      const end = Math.min(data.length, first + step);
+      let l = Infinity, r = -Infinity, b = Infinity, t = -Infinity, f = Infinity, a = -Infinity;
+      for (let i = first; i < end; i += values) {
+        const x = data[i], y = data[i+1], z = data[i+2];
+        l = Math.min(l,x); r = Math.max(r,x); b = Math.min(b,y); t = Math.max(t,y);
+        f = Math.min(f,z); a = Math.max(a,z);
+      }
+      result.push({start:first/values, end:end/values, x:(l+r)/2, y:(b+t)/2, z:(f+a)/2,
+        radius: Math.hypot(r-l,t-b,a-f)/2 + .002});
+    }
+    return result;
+  }
+  let cameraAt, slopeX, slopeY, radiusX, radiusY;
+  function visible(batch) {
+    const [x,y,z] = cameraAt(batch.x,batch.y,batch.z), r = batch.radius;
+    return z+r >= 0 && Math.abs(x) <= slopeX*z + radiusX*r && Math.abs(y) <= slopeY*z + radiusY*r;
+  }
   const aniso = gl.getExtension('EXT_texture_filter_anisotropic'),
     parts = {};
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
@@ -7637,7 +7896,7 @@ function createReplayGarage(course, kind) {
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
       if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 8);
     }
-    parts[name] = { buffer, texture, count: data.length / values };
+    parts[name] = { buffer, texture, count: data.length / values, batches: data.length > 2304 * values ? batches(data) : null };
     picture.width = picture.height = 0;
   }
   const attributes = [
@@ -7662,6 +7921,22 @@ function createReplayGarage(course, kind) {
     gl.bindBuffer(gl.ARRAY_BUFFER, part.buffer);
     for (const [location, size, type, normalized, offset] of attributes)
       gl.vertexAttribPointer(location, size, type, normalized, stride, offset);
+    if (part.batches) {
+      const cut = skip ? skip[0]/values : Infinity, resume = skip ? skip[1]/values : Infinity;
+      let start = 0, end = 0;
+      function flush() {
+        if (end <= start) return;
+        if (start < cut) gl.drawArrays(gl.TRIANGLES, start, Math.min(end,cut)-start);
+        if (end > resume) gl.drawArrays(gl.TRIANGLES, Math.max(start,resume), end-Math.max(start,resume));
+      }
+      for (const batch of part.batches) {
+        if (!visible(batch)) continue;
+        if (end !== batch.start) { flush(); start = batch.start; }
+        end = batch.end;
+      }
+      flush();
+      return;
+    }
     if (!skip) return gl.drawArrays(gl.TRIANGLES, 0, part.count);
     const [from, to] = skip.map(place => place / values);
     gl.drawArrays(gl.TRIANGLES, 0, from);
@@ -7679,6 +7954,9 @@ function createReplayGarage(course, kind) {
         canvas.width = width;
         canvas.height = height;
       }
+      cameraAt = camera;
+      slopeX = width/(2*focal); slopeY = height/(2*focal);
+      radiusX = Math.hypot(1,slopeX); radiusY = Math.hypot(1,slopeY);
       const origin = camera(0, 0, 0),
         axes = [camera(1, 0, 0), camera(0, 1, 0), camera(0, 0, 1)].flatMap(axis => [...axis.map((value, i) => value - origin[i]), 0]),
         far = 160;
@@ -7811,7 +8089,7 @@ function replayRoomAround(course) {
 
 // The things in the room that someone on foot can walk up to and use, nearest first, within `reach` car lengths.
 function replayPlacesNear(room, x, z, reach) {
-  return ['monitor', 'drone', 'sofa'].filter(name => room[name])
+  return ['monitor', 'drone', 'sofa', 'bench'].filter(name => room[name])
     .map(name => ({ name, ...room[name], distance: Math.hypot(room[name].x - x, room[name].z - z) }))
     .filter(({ distance }) => distance <= reach).sort((a, b) => a.distance - b.distance);
 }
@@ -9008,6 +9286,11 @@ function replayImageArrows(course, time) {
     front: direction(pose.heading), travel: pose.stopped ? null : direction(pose.travel) };
 }
 
+// Scale speed for a 1:28 RC car. Convert millimetres per second to km/h.
+function replayScaleKmh(lengthsPerSecond, lengthMm = 155) {
+  return lengthsPerSecond * lengthMm * 28 * .0036;
+}
+
 function replaySteerAt(course, time) {
   const window = .1;
   const before = replayPoseAt(course, time - window), pose = replayPoseAt(course, time), after = replayPoseAt(course, time + window);
@@ -9027,12 +9310,13 @@ function replaySteerAt(course, time) {
 const replayChaserPaint = '#3d4a57';
 
 // How far each view leans into a bend, relative to how far the body rolls out of it.
-const replayViewLean = { onboard: 1, road: 1, rear: -1, chase: .2 };
+const replayViewLean = { cockpit: 1, onboard: 1, road: 1, rear: -1, chase: .2 };
 
 // Cameras fixed to the car: their place in car lengths, the downward pitch, and the lens.
 // The driver cannot look further back than `reach`, where the opened cabin would show.
 // The road view leaves the car out, and the wheel view looks along its right side instead of into the bend.
 const replayMounts = {
+  cockpit: { along: -.18, up: .329, across: -.023, pitch: .214, lens: .42, reach: 100 * replayRadians },
   onboard: { along: .09, up: .34, across: 0, pitch: .15, lens: .61, reach: 95 * replayRadians },
   road: { along: .30, up: .20, across: 0, pitch: .18, lens: .61 },
   wheel: { along: -.78, up: .20, across: .40, pitch: .12, lens: .61, turn: -.24 },
@@ -9127,14 +9411,17 @@ function replayCameraAt(course, time, view, orbit, carScale, look, width, height
   const eyeZ = free ? pose.z - Math.sin(orbit.yaw) * orbitDistance : pose.z + Math.sin(follow) * offset + Math.cos(follow) * aside;
   const ahead = mount?.back ? replayTrailAt(course, time)
     : mount && mount.turn === undefined ? pose.gaze ?? follow : follow + (mount?.turn ?? 0);
-  const glance = mixReplayAngle(follow, ahead, 1) - follow + (mount && look ? look.yaw : 0);
+  const glance = (mixReplayAngle(follow, ahead, 1) - follow) * (view === "cockpit" ? .35 : 1) + (mount && look ? look.yaw : 0);
   const reachable = mount?.reach ?? Infinity;
   const yaw = free ? orbit.yaw : follow + Math.max(-reachable, Math.min(reachable, glance));
-  const eyeHeight = free ? .17 + 3.35 * Math.sin(orbit.pitch) : mount ? mount.up * carScale : 1.16;
+  // Preserve the bonnet framing on wide phones without affecting the chase or cutaway cameras.
+  const driver = view === 'onboard' && look;
+  const eyeHeight = free ? .17 + 3.35 * Math.sin(orbit.pitch) : mount ? (driver ? .325 : mount.up) * carScale : 1.16;
   const tilt = -(pose.roll ?? 0) * (replayViewLean[view] ?? 0);
   const pitch = free ? orbit.pitch : mount ? mount.pitch + (look ? look.pitch : 0) : .33;
   // A portrait video keeps a similar lens instead of shrinking the road into a strip.
-  const focal = mount ? mount.lens * Math.max(width, height * 1.1) : width * .77;
+  const frameWidth = driver || view === 'cockpit' ? Math.min(width, height * 1.95) : width;
+  const focal = mount ? mount.lens * Math.max(frameWidth, height * 1.1) : width * .77;
   return aimedReplayCamera(pose, eyeX, eyeHeight, eyeZ, yaw, pitch, tilt, focal);
 }
 
@@ -9255,6 +9542,13 @@ function drawDriveReplay(ctx, course, time, view, { orbit, floor, carScale = 1, 
 
   const breadthScale = Math.max(.92, Math.min(1.1, course.breadth / .43));
   function paintChaser() {
+    // The parked car has no smoke or beams. Skip its entire canvas when it is outside the lens.
+    if (chaser.still) {
+      const [x,y,z] = camera(chaser.x, .2 * carScale, chaser.z);
+      const sx = width/(2*focal), sy = height/(2*focal), r = 1.2 * carScale;
+      if (z+r < near || Math.abs(x) > z*sx+r*Math.hypot(1,sx) ||
+          Math.abs(y) > z*sy+r*Math.hypot(1,sy)) return;
+    }
     const cos = Math.cos(chaser.heading), sin = Math.sin(chaser.heading);
     return car?.paint(ctx, ([along, y, across]) => camera(chaser.x + (cos * along - sin * across * breadthScale) * carScale, y * carScale,
       chaser.z + (sin * along + cos * across * breadthScale) * carScale), {
@@ -9265,14 +9559,18 @@ function drawDriveReplay(ctx, course, time, view, { orbit, floor, carScale = 1, 
   }
   // Each car is laid over the picture whole, so the farther one goes first. The car the view rides in is always nearest.
   const chaserBeyond = chaser && !rider && camera(chaser.x, 0, chaser.z)[2] > camera(pose.x, 0, pose.z)[2];
+  function interior() {
+    if (view === 'cockpit') paintCockpit(ctx, carPoint, focal, carScale, course, time);
+  }
   if (chaserBeyond) paintChaser();
   if (car?.paint(ctx, ([along, y, across]) => carPoint([along, y, across * breadthScale]), {
     focal, near, reach, heading: pose.heading, paint: course.paint[4], steer: replaySteerAt(course, time),
-    distance: (pose.distance ?? 0) / carScale, open: view === 'onboard', hidden, roll: pose.roll ?? 0, pitch: pose.pitch ?? 0,
+    distance: (pose.distance ?? 0) / carScale, open: view === 'onboard' || view === 'cockpit', hidden, roll: pose.roll ?? 0, pitch: pose.pitch ?? 0,
     smoke: smoke ? replaySmokeAt(smoke, time, camera, carScale) : [],
     light: garage ? garage.lightAt(pose.x, pose.z) : [1, 1, 1], lit: lights,
   })) {
     if (chaser && !chaserBeyond) paintChaser();
+    interior();
     return;
   }
 
@@ -9308,7 +9606,7 @@ function drawDriveReplay(ctx, course, time, view, { orbit, floor, carScale = 1, 
   }
   addBody(-.5, .5, .095, .265, halfWidth, -.46, .46, halfWidth * .95,
     course.paint);
-  if (view !== 'onboard') {
+  if (view !== 'onboard' && view !== 'cockpit') {
     addBody(-.27, .24, .265, .401, halfWidth * .84, -.17, .10, halfWidth * .66,
       ['#293d3e', '#304746', '#384b4c', '#516c69', course.paint[4]]);
     for (const side of [-1, 1]) {
@@ -9321,6 +9619,282 @@ function drawDriveReplay(ctx, course, time, view, { orbit, floor, carScale = 1, 
     ctx.fillStyle = face.color;
     if (drawPath(face.vertices, true)) ctx.fill();
   }
+  interior();
+}
+
+// Interior coordinates share the car's forward, up and right axes. Clip each
+// face before projection so the window frame passes the eye on a side glance.
+function paintCockpit(ctx, carPoint, focal, scale, course, time) {
+  const cx = ctx.canvas.width / 2, cy = ctx.canvas.height / 2, near = .012 * scale;
+  const screen = ([x,y,z]) => [cx + focal*x/z, cy - focal*y/z];
+  function face(color, points) {
+    const vertices = points.map(carPoint);
+    let last = vertices.at(-1);
+    ctx.beginPath();
+    for (const p of vertices) {
+      if ((last[2] < near) !== (p[2] < near)) {
+        const k = (near-last[2])/(p[2]-last[2]);
+        ctx.lineTo(...screen([last[0]+k*(p[0]-last[0]), last[1]+k*(p[1]-last[1]), near]));
+      }
+      if (p[2] >= near) ctx.lineTo(...screen(p));
+      last = p;
+    }
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+  ctx.save();
+  const black = '#101318', trim = '#30363d', amber = '#ffc25d';
+  const band = (color, x,y,u,v,w=.215) => face(color,[[x,y,-w],[x,y,w],[u,v,w],[u,v,-w]]);
+  // Metal and fabric in car coordinates. Widths taper with perspective.
+  function bar(from,to,radius,colors,endRadius=radius) {
+    const a=carPoint(from), b=carPoint(to);
+    if (Math.max(a[2],b[2])<=near) return;
+    for (const [v,w] of [[a,b],[b,a]]) {
+      if (v[2]>=near) continue;
+      const t=(near-v[2])/(w[2]-v[2]);
+      v[0]+=(w[0]-v[0])*t;
+      v[1]+=(w[1]-v[1])*t;
+      v[2]=near;
+    }
+    const [x,y]=screen(a), [u,v]=screen(b);
+    const len=Math.hypot(u-x,v-y)||1, nx=(v-y)/len, ny=(x-u)/len;
+    const r=radius*focal*scale/a[2], s=endRadius*focal*scale/b[2];
+    const grad=ctx.createLinearGradient(u-nx*s,v-ny*s,u+nx*s,v+ny*s);
+    colors.forEach((color,i)=>grad.addColorStop(i/(colors.length-1),color));
+    ctx.fillStyle=grad;
+    ctx.beginPath();
+    ctx.moveTo(x-nx*r,y-ny*r);
+    ctx.lineTo(u-nx*s,v-ny*s);
+    ctx.lineTo(u+nx*s,v+ny*s);
+    ctx.lineTo(x+nx*r,y+ny*r);
+    ctx.fill();
+  }
+  const ivory=['#464749','#999b99','#dfded7','#f7f7ee','#a8aaa8'];
+  const chrome=['#11161b','#858b93','#f8ffff','#454c52','#0e1118','#999ea3'];
+  const rubber=['#06080a','#21242a','#32353a','#111317','#07080c'];
+  const red=['#450e14','#bd241e','#ff5037','#810e12'];
+  const shade=ctx.createLinearGradient(0,0,0,cy*2);
+  shade.addColorStop(0,'#07152575');
+  shade.addColorStop(.4,'#bfdafa0a');
+  shade.addColorStop(1,'#00020b66');
+  ctx.fillStyle=shade;
+  ctx.fillRect(0,0,cx*2,cy*2);
+  band(black,-.45,.402,.059,.402,.32);
+  band('#152236c9',.057,.404,.096,.377);
+  band('#e9562699',.096,.377,.102,.372);
+  bar([.043,.399,-.186],[.043,.399,.186],.012,ivory);
+  for (const sign of [-1,1]) {
+    const side=(color,points)=>face(color,points.map(([x,y,z])=>[x,y,z*sign]));
+    side('#111419',[[-.3,.41,.15],[.065,.41,.15],[.065,.385,.19],[-.3,.385,.19]]);
+    side('#191d23',[[-.32,.226,.196],[.24,.226,.196],[.24,0,.196],[-.32,0,.196]]);
+    side('#535861',[[-.32,.229,.211],[.24,.229,.211],[.24,.217,.19],[-.32,.217,.19]]);
+    side('#07090d',[[-.32,.402,.16],[-.251,.402,.16],[-.251,.21,.2],[-.32,.21,.2]]);
+    side('#111319',[[.052,.41,.17],[.073,.41,.158],[.23,.212,.196],[.181,.212,.211]]);
+    const rail=(a,b,r,finish)=>bar([...a.slice(0,2),a[2]*sign],[...b.slice(0,2),b[2]*sign],r,finish);
+    rail([-.25,.22,.193],[.2,.22,.193],.005,rubber);
+    rail([-.26,.1,.174],[.14,.198,.174],.012,ivory);
+    rail([.052,.404,.169],[.192,.204,.193],.012,ivory);
+    rail([.046,.398,.177],[.066,.236,.187],.009,ivory);
+    rail([.066,.236,.187],[.129,.162,.183],.009,ivory);
+    rail([.05,.36,.18],[.053,.343,.181],.01,rubber);
+  }
+  // Flocked dash, brushed fascia and exposed footwells.
+  band('#07090c',.107,.228,.107,.01);
+  band('#181a21',.22,.217,.121,.241);
+  band('#666a70',.121,.241,.107,.238);
+  band('#373b42',.107,.238,.101,.226);
+  band('#21242a',.101,.226,.101,.192);
+  band('#08090b',.101,.192,.109,.18);
+  band('#45484b',.101,.197,.101,.196);
+  bar([.106,.151,-.21],[.106,.151,.21],.009,ivory);
+  for(const side of [-1,1]) {
+    const z=.086+side*.044;
+    bar([-.12,.064,z],[.028,.112,z],.041,rubber,.034);
+  }
+  const axis = .086;
+  const panel = (color,x,y,w,h) => face(color,[[x,y,axis-w],[x,y,axis+w],[x,y-h,axis+w],[x,y-h,axis-w]]);
+  panel('#090a0c',.107,.261,.064,.065);
+  panel('#51575d',.106,.258,.061,.06);
+  panel('#17191f',.1055,.257,.06,.058);
+  panel('#090f14',.105,.254,.057,.055);
+  const before = replayPoseAt(course,time-.05), after = replayPoseAt(course,time+.05);
+  const speed = before.gap || after.gap ? 0 : Math.hypot(after.x-before.x,after.z-before.z)/(.1*scale);
+  const steering = replaySteerAt(course,time);
+  const direction = Math.atan2(after.z-before.z,after.x-before.x);
+  const slip = speed < .1 ? 0 : Math.abs(mixReplayAngle(direction,replayPoseAt(course,time).heading,1)-direction)/replayRadians;
+
+  // Instrument markings use a local tangent plane. Cull pods outside the window.
+  function instrument(x,y,z,draw) {
+    const o=carPoint([x,y,z]), r=carPoint([x,y,z+.012]), d=carPoint([x,y-.012,z]);
+    if (Math.min(o[2],r[2],d[2]) < .045*scale) return;
+    const [u,v]=screen(o), [a,b]=screen(r), [c,e]=screen(d);
+    if (u < -cx || u > 3*cx || v < -cy || v > 3*cy) return;
+    ctx.save();
+    ctx.transform((a-u)/12,(b-v)/12,(c-u)/12,(e-v)/12,u,v);
+    ctx.textAlign='center';
+    draw();
+    ctx.restore();
+  }
+  function disc(radius,color) {
+    ctx.beginPath();
+    ctx.arc(0,0,radius,0,Math.PI*2);
+    ctx.fillStyle=color;
+    ctx.fill();
+  }
+  instrument(.099,.218,-.133,()=>{
+    ctx.transform(1,0,-.19,1,0,0);
+    ctx.font='900 italic 16px sans-serif';
+    ctx.fillStyle='#1faabf';
+    ctx.fillText('DRIFT ECHO',-1,2);
+    ctx.fillStyle='#f7f5ec';
+    ctx.fillText('DRIFT ECHO',0,0);
+    ctx.font='bold 5px monospace';
+    ctx.fillText('D R I F T   •   W O R K S',0,9);
+  });
+  // Bare transmission tunnel, electrical cut-off and illuminated switches.
+  face('#61656a',[[.1,.11,-.078],[.1,.11,.012],[-.13,.1,.012],[-.13,.1,-.078]]);
+  for(const z of [-.072,.008]) bar([-.1,.103,z],[.1,.113,z],.003,chrome);
+  instrument(.093,.155,-.037,()=>{
+    ctx.fillStyle='#343940';ctx.fillRect(-42,-27,84,54);
+    ctx.fillStyle='#0c1016';ctx.fillRect(-40,-25,80,50);
+    for(let i=0;i<10;i++){
+      ctx.save();
+      ctx.translate(-29+(i%5)*14,Math.floor(i/5)*14);
+      disc(5.6,'#343841');
+      disc(4.3,['#4bdeef','#ff6043','#56c294','#ffd56c','#5a97e1'][i%5]);
+      disc(3,'#101420');
+      ctx.restore();
+    }
+    ctx.translate(-26,-14);
+    disc(8,'#a8a6a2');disc(6,'#9f1713');disc(4,'#ff4835');
+    ctx.fillStyle='#dcd7cc';ctx.font='bold 6px monospace';ctx.fillText('IGNITION',30,2);
+  });
+  for(let i=0;i<4;i++) {
+    const wire=i%2?'#a33526':'#49535e';
+    const mid=[.058,.121+i*.004,-.10-i*.006];
+    bar([.09,.19,-.09+i*.006],mid,.0013,[wire,'#181516']);
+    bar(mid,[-.02,.11,-.045-i*.006],.0013,[wire,'#181516']);
+  }
+  bar([.066,.071,-.16],[-.055,.071,-.16],.033,red);
+  for (const x of [.035,-.021]) bar([x,.071,-.16],[x-.009,.071,-.16],.034,chrome);
+  bar([-.018,.109,-.04],[.004,.19,-.04],.004,chrome);
+  instrument(.004,.19,-.04,()=>{
+    const g=ctx.createRadialGradient(-4,-7,1,0,0,13);
+    g.addColorStop(0,'#fffce5');g.addColorStop(.35,'#ddbe7b');g.addColorStop(.75,'#3a2b18');g.addColorStop(1,'#958267');
+    disc(12,g);
+  });
+  bar([.016,.109,-.009],[.045,.239,-.009],.0038,chrome);
+  bar([.036,.198,-.009],[.046,.243,-.009],.005,rubber);
+  bar([.045,.239,-.009],[.046,.244,-.009],.005,chrome);
+  function gauge(z,label,value,max) {
+    instrument(.098,.221,z,()=>{
+      ctx.fillStyle='#111216';
+      ctx.fillRect(-17,8,34,12);
+      disc(18,'#101115');
+      disc(16.5,'#676b73');
+      disc(15.7,'#242830');
+      disc(14.2,'#080a0d');
+      ctx.save();
+      ctx.rotate(-2.27);
+      for(let i=0;i<=20;i++){
+        ctx.fillStyle=i>=16?'#ff4732':'#f7eddf';
+        ctx.fillRect(-.35,-13.5,.7,i%5?1.5:3);
+        ctx.rotate(4.54/20);
+      }
+      ctx.restore();
+      ctx.fillStyle='#ffdfbd';
+      ctx.font='bold 4px monospace';
+      ctx.fillText(label,0,9);
+      ctx.save();
+      ctx.rotate(4.54*(Math.min(1,value/max)-.5));
+      ctx.fillStyle='#ff3925';
+      ctx.fillRect(-.65,-12,1.3,16);
+      ctx.restore();
+      disc(2.3,'#646870');
+      disc(1.6,'#13151a');
+      ctx.fillStyle='#ffffff12';
+      ctx.beginPath();
+      ctx.arc(0,0,14,3.28,5.97);
+      ctx.fill();
+    });
+  }
+  gauge(-.061,'DRIFT',slip,90);
+  gauge(-.021,'STEER',Math.abs(steering)/replayRadians,42);
+
+  // Use the measured length, independent of the cosmetic car size slider.
+  const kmh = replayScaleKmh(speed * scale / (course.carScale || 1), course.lengthMm);
+  instrument(.104,.226,axis,()=>{
+    ctx.fillStyle='#f5f9ff';
+    ctx.font='italic bold 21px monospace';
+    ctx.fillText(kmh.toFixed(0),-13,3);
+    ctx.font='bold 6px monospace';
+    ctx.fillStyle='#a8b6c3';
+    ctx.fillText('km/h',19,3);
+    ctx.fillStyle=amber;
+    ctx.fillText(Math.round(slip)+'°',19,-5);
+    for(let i=0;i<19;i++) {
+      const color=i<9?'#46ffd1':i<14?amber:'#ff3c24';
+      ctx.fillStyle=i*4>=slip ? '#242d35' : color;
+      ctx.fillRect(-37+i*4,-19,3,4);
+    }
+    ctx.fillStyle='#ff4732';
+    ctx.font='italic bold 5px sans-serif';
+    ctx.fillText('DRIFT  /  ECHO',0,10);
+  });
+  // Turn the rim and its centre stripe with the estimated front axle angle.
+  // Visual steering ratio only. Full countersteer (42°) turns the rim 231°.
+  const steer = steering * 5.5;
+  function wheel(x,y,depth=0) {
+    const u=x*Math.cos(steer)+y*Math.sin(steer), v=y*Math.cos(steer)-x*Math.sin(steer);
+    return [.078+v*.25+depth,.21+v,axis+u];
+  }
+  function rim(color,r1,r2,start=-Math.PI,end=Math.PI,n=56) {
+    const arc=(r,i)=>wheel(r*Math.sin(i),r*Math.cos(i));
+    const points=[];
+    for(let i=0;i<=n;i++) points.push(arc(r1,start+(end-start)*i/n));
+    for(let i=n;i>=0;i--) points.push(arc(r2,start+(end-start)*i/n));
+    face(color,points);
+  }
+  // Dished, drilled three-spoke wheel. Positive depth goes toward the dash.
+  function hardware(angle,r,size,color,depth) {
+    face(color,Array.from({length:10},(_,i)=>{
+      const t=i*Math.PI/5;
+      return wheel(r*Math.sin(angle)+size*Math.sin(t),r*Math.cos(angle)+size*Math.cos(t),depth);
+    }));
+  }
+  for (const angle of [1.54,-1.54,Math.PI]) {
+    const spoke=(r,t)=>wheel(r*Math.sin(angle+t),r*Math.cos(angle+t),(.068-r)*.26);
+    face('#101115',[spoke(.014,-.78),spoke(.073,-.15),spoke(.073,.15),spoke(.014,.78)]);
+    face('#4b5056',[spoke(.014,-.68),spoke(.07,-.117),spoke(.07,.117),spoke(.014,.68)]);
+    face('#7b8187',[spoke(.014,-.68),spoke(.07,-.117),spoke(.07,-.103),spoke(.014,-.6)]);
+    for(const r of [.031,.046,.059]) hardware(angle,r,.0045,'#111318',(.068-r)*.26);
+  }
+  rim('#08090b',.08,.062);
+  rim('#202126',.0785,.064);
+  rim('#35363a',.077,.069);
+  rim('#434347',.075,.072);
+  rim('#141519',.066,.064);
+  for (let i=0;i<36;i++) {
+    const a=i*Math.PI/18;
+    rim('#925048',.067,.065,a,a+.061,2);
+  }
+  rim('#191a1c',.08,.062,-.086,.086,5);
+  rim(amber,.08,.062,-.058,.058,5);
+  rim('#ffe595',.076,.071,-.058,.058,5);
+  hardware(0,0,.023,'#0e0f13',.013);
+  hardware(0,0,.021,'#31353a',.012);
+  hardware(0,0,.014,'#ba271e',.011);
+  hardware(0,0,.012,'#111216',.01);
+  for (const x of [-.006,-.001,.004]) {
+    face('#f5d6ab',[[x-.002,-.003],[x+.001,-.003],[x+.004,.003],[x+.001,.003]].map(([u,v])=>wheel(u,v,.009)));
+  }
+  for(let i=0;i<6;i++){
+    const a=i*Math.PI/3;
+    hardware(a,.017,.0021,'#ababab',.011);
+    hardware(a,.017,.0013,'#16191e',.01);
+  }
+  ctx.restore();
 }
 
 // What a drive amounted to, read from the 3D course: its numbers and the line it drove.
@@ -9451,6 +10025,15 @@ function createDriveReplayViewer({ panel, canvas, onboard, drone: droneButton, o
   orbitHelp, seats, driverSeat, roadSeat, wheelSeat, rearSeat, tandemSeat,
   original, corrected, rotationComparison, play, seek, timeLabel, carSize, carSizeValue, carType, realColor, realColorStatus, carLights, backdropChoice,
   status, video, driveStart, chaseCar, getOut, sound = null }) {
+  let starting;
+  function cancelStart() {
+    const previous = starting;
+    starting = undefined;
+    previous?.cancel();
+  }
+  let bodyPaint;
+  const sourceVideo = video;
+  let demo = false, demoLast;
   const views = { drone: droneButton, onboard, orbit: orbitButton, watch: watchButton };
   const spotButtons = { broadcast: broadcastSpot, sofa: sofaSpot, walk: walkSpot };
   const seatButtons = { onboard: driverSeat, road: roadSeat, wheel: wheelSeat, rear: rearSeat, tandem: tandemSeat };
@@ -9467,7 +10050,43 @@ function createDriveReplayViewer({ panel, canvas, onboard, drone: droneButton, o
   // The drone's place around the car. `chase` runs from 0 to 1 as it comes down behind the car, on its way `toward` either.
   let drone;
   // The camera that stands in the room, and the button drawn over the picture for what can be done from here.
-  let standing, prompt;
+  let standing, prompt, destination, targets = [];
+  function goTo(x,z,place) {
+    const w = walk.walker;
+    const [tx,tz] = keepInReplayRoom(roomNow(),x,z);
+    w.tracking = false;
+    showTracking();
+    destination = {x:tx,z:tz,place,until:performance.now()+18000};
+    sync();
+  }
+  function floorTap(event) {
+    if (!isWalking() || !standing || !walk) return;
+    const p = touchAt(event), ratio = canvas.width/p.width;
+    const x=p.x*ratio, y=p.y*ratio;
+    const hit=targets.filter(t=>Math.abs(x-t.x)<t.w && Math.abs(y-t.y)<t.h)
+      .sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0];
+    if(hit){
+      if(hit.seat) return climbIn(hit.seat);
+      if(hit.name==='bench') return usePlace('bench');
+      const item=roomNow()[hit.name];
+      if(item) goTo(item.x,item.z,hit.name);
+      return;
+    }
+    const {eyeX,eyeZ,eyeHeight,yaw,pitch,focal}=replayCameraAt(course,driveTime(),'placed',standing,carScaleFor(course),null,canvas.width,canvas.height);
+    const down=(y-canvas.height/2)/focal;
+    const vertical=Math.sin(pitch)+down*Math.cos(pitch);
+    if(vertical<=.01) return;
+    const mat=roomNow().bench;
+    if(mat){
+      const d=(eyeHeight-mat.surface)/vertical;
+      const forward=d*(Math.cos(pitch)-down*Math.sin(pitch)), side=d*(x-canvas.width/2)/focal;
+      const px=eyeX+forward*Math.cos(yaw)-side*Math.sin(yaw);
+      const pz=eyeZ+forward*Math.sin(yaw)+side*Math.cos(yaw);
+      if(Math.abs(px-mat.x)<=mat.radiusX && Math.abs(pz-mat.z)<=mat.radiusZ) return usePlace('bench');
+    }
+    const depth=eyeHeight/vertical, ahead=depth*(Math.cos(pitch)-down*Math.sin(pitch)), side=depth*(x-canvas.width/2)/focal;
+    goTo(eyeX+ahead*Math.cos(yaw)-side*Math.sin(yaw),eyeZ+ahead*Math.sin(yaw)+side*Math.cos(yaw));
+  }
   const keys = new Set();
   const isWalking = () => view === 'watch' && spot === 'walk';
   const isOnSofa = () => view === 'watch' && spot === 'sofa';
@@ -9481,7 +10100,10 @@ function createDriveReplayViewer({ panel, canvas, onboard, drone: droneButton, o
   // In the car and on the sofa the head swings back once let go. On foot it stays where it was turned.
   const isSeated = () => view === 'onboard' || (view === 'watch' && spot === 'sofa');
   const isPlaying = () => !video.paused && !video.ended;
-  const driveTime = () => Math.max(0, Math.min(course.duration, shownTime() - driveStart()));
+  function visualTime(time) {
+    return Math.max(0, Math.min(course.duration, time - driveStart()));
+  }
+  const driveTime = () => visualTime(shownTime());
 
   // A busy phone shows the video late while its clock runs on. Follow the picture, so that both stay together,
   // and fall back to the clock when no pictures are reported, as when the video is scrolled out of sight.
@@ -9503,18 +10125,61 @@ function createDriveReplayViewer({ panel, canvas, onboard, drone: droneButton, o
     return isPlaying() && (now - paintedAt < 28 || (isShownFresh(performance.now()) && shown.painted));
   }
 
+  // The preview has a separate pixel budget. drawTo uses the export canvas unchanged.
+  const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  const limits = coarse ? [672,800,960] : [800,960,1120,1280];
+  let level = limits.length-1, started = 0, frames = 0, lastDraw = 0;
+  let late = 0, slow = 0, good = 0, nextUpgrade = 0, longest = 0, peak = 0, peakUntil = 0;
+  function sample(now) {
+    if (!started || now-lastDraw > 5000) {
+      started=lastDraw=now;
+      frames=late=slow=good=longest=peak=0;
+    }
+    const gap = now-lastDraw;
+    if (gap >= 100) panel.reportGap?.(gap, view==='watch'?spot:view, video.currentTime, canvas.width);
+    if (gap > 55) late++;
+    longest = Math.max(longest, gap);
+    if (gap >= peak || now > peakUntil) {
+      peak = gap;
+      peakUntil = now + 8000;
+    }
+    lastDraw=now;
+    frames++;
+    const elapsed=now-started;
+    if (elapsed < 1100) return;
+    const fps=(frames-1)*1000/elapsed;
+    panel.reportFrames?.(fps, canvas.width, canvas.height, peak);
+    // One late frame must not trigger a resize of every WebGL canvas.
+    slow = fps < 25 ? slow+1 : 0;
+    good = fps >= 29 && longest < 65 ? good+1 : 0;
+    if (demo) { frames=1; started=now; late=longest=0; return; }
+    const old=level;
+    if ((slow >= 2 || (fps < 18 && late >= 3)) && level>0) {
+      level--;
+      nextUpgrade = now+20000;
+    } else if (good >= 10 && now >= nextUpgrade && level<limits.length-1 &&
+        !pointer && !stick && !destination && !keys.size) {
+      level++;
+    }
+    frames=1; started=now; late=longest=0;
+    if (old!==level) {
+      slow=good=0;
+      fitCanvas(false);
+    }
+  }
   // Draw no more pixels than the page can show. Beyond two per point the difference is lost in the motion.
-  function fitCanvas() {
+  function fitCanvas(redraw = true) {
     const visible = canvas.clientWidth;
     if (!visible) return;
-    const width = Math.min(1280, Math.max(480, Math.ceil(visible * Math.min(2, devicePixelRatio || 1) / 16) * 16));
+    const width = Math.min(demo ? (coarse ? 800 : 960) : limits[level], Math.max(480, Math.ceil(visible * Math.min(2, devicePixelRatio || 1) / 16) * 16));
     // Filling the screen, the picture takes the shape of the screen.
     const shape = stage.full && canvas.clientHeight ? Math.max(.3, Math.min(1, canvas.clientHeight / visible)) : 9 / 16;
     const height = Math.round(width * shape);
     if (canvas.width === width && canvas.height === height) return;
     canvas.width = width;
     canvas.height = height;
-    paint(true);
+    renderedAt = undefined;
+    if (redraw) paint(true);
   }
 
   // Where a touch lies on the picture, and how far it moved along it, also while the picture is shown on its side.
@@ -9537,19 +10202,30 @@ function createDriveReplayViewer({ panel, canvas, onboard, drone: droneButton, o
   }
 
   // What the one button over the picture does from here: use the thing in reach, or go back to walking.
-  const placeLabels = { monitor: 'replayUseMonitor', drone: 'replayUseDrone', sofa: 'replayUseSofa' };
+  const placeLabels = { bench:'garageBench', monitor: 'replayUseMonitor', drone: 'replayUseDrone', sofa: 'replayUseSofa' };
   function actionNow() {
     if (!course) return null;
     if (view === 'onboard') return { label: 'replayGetOut', run: climbOut };
     if (view === 'drone') return { label: 'replayStepBack', run: walkAgain };
+    if(view==='orbit') return {label:'replayStepBack',run:walkAgain};
     if (view !== 'watch') return null;
     if (spot === 'broadcast') return { label: 'replayStepBack', run: walkAgain };
     if (spot === 'sofa') return { label: 'replayStandUp', run: walkAgain };
-    const near = walk && replayPlacesNear(roomNow(), walk.walker.x, walk.walker.z, 1.7)[0];
+    const room=roomNow(), mat=room.bench, person=walk?.walker;
+    if (person && mat) {
+      const dx=mat.x-person.x, dz=mat.z-person.z;
+      const edge=Math.hypot(Math.max(0,Math.abs(dx)-mat.radiusX),Math.max(0,Math.abs(dz)-mat.radiusZ));
+      const facing=dx*Math.cos(person.yaw)+dz*Math.sin(person.yaw);
+      if(edge===0 || (edge<.65 && facing>.7*Math.hypot(dx,dz)))
+        return {label:placeLabels.bench, run:()=>usePlace('bench')};
+    }
+    const near = person && replayPlacesNear(room, person.x, person.z, 1.7)[0];
     return near ? { label: placeLabels[near.name], run: () => usePlace(near.name) } : null;
   }
 
   function usePlace(name) {
+    destination = null;
+    if(name==='bench') return panel.openBench?.();
     if (name !== 'drone') return selectSpot(name === 'monitor' ? 'broadcast' : 'sofa');
     // Take off looking the way the person was looking.
     drone = { yaw: walk.walker.yaw, pitch: .85, distance: 6, chase: 0, toward: 0 };
@@ -9611,7 +10287,7 @@ function createDriveReplayViewer({ panel, canvas, onboard, drone: droneButton, o
 
   function label(text, x, y, size, strong) {
     context.font = `${strong ? 600 : 500} ${size}px system-ui, sans-serif`;
-    const width = context.measureText(text).width + size * (strong ? 2.2 : 1.4), height = size * (strong ? 2.4 : 1.9);
+    const width = (context.measureText(text)?.width ?? size*text.length) + size * (strong ? 2.2 : 1.4), height = size * (strong ? 2.4 : 1.9);
     const left = x - width / 2, top = y - height / 2, round = height / 2;
     context.beginPath();
     context.moveTo(left + round, top);
@@ -9634,21 +10310,37 @@ function createDriveReplayViewer({ panel, canvas, onboard, drone: droneButton, o
 
   // Name the things that can be used while on foot, and show the button for what can be done right now.
   function paintPrompts() {
-    const points = canvas.width / (canvas.clientWidth || canvas.getBoundingClientRect().width || canvas.width);
+    const points = canvas.width / (canvas.clientWidth || canvas.getBoundingClientRect?.()?.width || canvas.width || canvas.width);
     context.save();
     context.textAlign = 'center';
     context.textBaseline = 'middle';
+    targets = [];
     const project = isWalking() ? projector() : null;
     if (project) {
       const room = roomNow(), parked = parkedNow(), scale = carScaleFor(course);
-      const tags = replayPlacesNear(room, walk.walker.x, walk.walker.z, 16).map(({ name, at }) => [name === 'drone' ? 'replayDrone' : placeNames[name], at]);
-      if (parked) tags.push(['replayTandemSeat', [parked.x, .62 * scale, parked.z]]);
+      const tags = replayPlacesNear(room, walk.walker.x, walk.walker.z, 30).map(({name,at})=>[name,at]);
+      for(const [seat,pose] of replayCarsAt(course,driveTime(),scale,isChased(),parked)){
+        const at=project(pose.x,.19*scale,pose.z);
+        if(!at) continue;
+        targets.push({...at,seat,w:Math.max(23*points,at.size*scale*.47),h:Math.max(22*points,at.size*scale*.22)});
+        if(seat==='tandem' && parked){
+          const y=at.y-.34*at.size*scale;
+          label(say('replayTandemSeat'),at.x,y,12*points,false);
+          targets.push({seat,x:at.x,y,w:36*points,h:21*points});
+        }
+      }
       for (const [name, [x, y, z]] of tags) {
         const at = project(x, y, z);
-        if (at && at.x > 0 && at.x < canvas.width && at.y > 0 && at.y < canvas.height) label(say(name), at.x, at.y, 12 * points, false);
+        if (at && at.x > 0 && at.x < canvas.width && at.y > 0 && at.y < canvas.height) {
+          const key = name==='bench'?'garageBench':name==='drone'?'replayDrone':placeNames[name];
+          const tag=label(say(key),at.x,at.y,13*points,false);
+          const center=project(x,y*.55,z);
+          if(center && name!=='bench') targets.push({...center,name,w:Math.max(24*points,at.size*.46),h:Math.max(24*points,at.size*y*.4)});
+          targets.push({...at,name,w:Math.max(tag.width/2,24*points),h:26*points});
+        }
       }
     }
-    const action = actionNow();
+    const action = view === 'onboard' && panel.updateGarage ? null : actionNow();
     prompt = action && { ...label(say(action.label), canvas.width / 2, canvas.height - 34 * points, 15 * points, true), run: action.run };
     context.restore();
   }
@@ -9656,7 +10348,7 @@ function createDriveReplayViewer({ panel, canvas, onboard, drone: droneButton, o
 
   // Whether the touch lies on the button drawn over the picture.
   function isOnPrompt(event) {
-    if (!prompt) return false;
+    if (!prompt || !canvas.getBoundingClientRect) return false;
     const { x, y, width } = touchAt(event), points = canvas.width / width;
     return x * points >= prompt.left && x * points <= prompt.left + prompt.width && y * points >= prompt.top - 6 * points
       && y * points <= prompt.top + prompt.height + 6 * points;
@@ -9672,14 +10364,27 @@ function createDriveReplayViewer({ panel, canvas, onboard, drone: droneButton, o
     const elapsed = Number.isFinite(now - steppedAt) ? Math.max(0, Math.min(.05, (now - steppedAt) / 1000)) : 1 / 60;
     steppedAt = now;
     if (!walk) return;
-    walk.step(elapsed, walkingPush(), driveTime(), isChased(), parkedNow());
+    let direction=walkingPush();
+    if(direction.some(Boolean)) destination=null;
+    if(destination){
+      const w=walk.walker, {x,z,place,until}=destination;
+      const dx=x-w.x,dz=z-w.z;
+      if(Math.hypot(dx,dz)<(place ? .85 : .12) || now>until){
+        destination=null;
+        if(place && now<=until) return usePlace(place);
+      }else{
+        const angle=Math.atan2(dz,dx)-w.yaw;
+        direction=[Math.cos(angle),Math.sin(angle)];
+      }
+    }
+    walk.step(elapsed,direction,driveTime(),isChased(),parkedNow());
     renderedAt = undefined;
-    if (walk.walker.touched) climbIn(walk.walker.touched);
+    if (walk.walker.touched && !destination) climbIn(walk.walker.touched);
   }
 
   // A person who walks into a car rides in it, and steps out beside it again.
   function climbIn(name) {
-    walk.walker.touched = null;
+    if(walk) walk.walker.touched = null;
     // The car that waited beside the mat sets off, and keeps chasing after its rider gets out again.
     if (name === 'tandem' && chaseCar) chaseCar.checked = true;
     setView('onboard');
@@ -9689,8 +10394,9 @@ function createDriveReplayViewer({ panel, canvas, onboard, drone: droneButton, o
   function climbOut() {
     if (!course || view !== 'onboard') return;
     const time = driveTime(), scale = carScaleFor(course);
+    const returnToWalker = Boolean(walk);
     walk ??= createReplayWalker(course, roomNow(), time, scale);
-    walk.leave(seat === 'tandem' ? replayChaserAt(course, time, scale) : replayPoseAt(course, time), scale);
+    if(!returnToWalker) walk.leave(seat === 'tandem' ? replayChaserAt(course, time, scale) : replayPoseAt(course, time), scale);
     // Turn to the car at once, even while the video is paused.
     walk.step(1, [0, 0], time, isChased(), parkedNow());
     spot = 'walk';
@@ -9702,8 +10408,8 @@ function createDriveReplayViewer({ panel, canvas, onboard, drone: droneButton, o
 
   // The stick shows where to put the thumb, and how far it is pushed.
   function paintStick() {
-    const scale = canvas.width / (canvas.clientWidth || canvas.getBoundingClientRect().width || canvas.width), radius = 34 * scale;
-    const x = 56 * scale, y = canvas.height - 50 * scale;
+    const scale = canvas.width / (canvas.clientWidth || canvas.getBoundingClientRect?.()?.width || canvas.width || canvas.width), radius = 34 * scale;
+    const x = stick.start.x * scale, y = stick.start.y * scale;
     context.save();
     context.lineWidth = 1.5 * scale;
     context.strokeStyle = 'rgba(255, 255, 255, .55)';
@@ -9720,21 +10426,22 @@ function createDriveReplayViewer({ panel, canvas, onboard, drone: droneButton, o
   }
 
   function paint(force = false) {
-    if (!panel.open || !course || !context) return;
+    if (!panel.open || !course || !context || panel.entering || panel.choosingCar) return;
     const time = shownTime();
     seek.value = String(time);
     const label = formatTimelineTime(time);
     if (timeLabel.textContent !== label) timeLabel.textContent = label;
 
-    const trackTime = Math.max(0, Math.min(course.duration, time - driveStart()));
+    const trackTime = visualTime(time);
     const visibleCourse = headingMode === 'before' ? { ...course, points: course.before } : course;
     if (!force && renderedAt === trackTime) return;
+    if (stage.full && (isPlaying() || stick || keys.size || destination || returning || pointer?.moved)) sample(performance.now());
     renderedAt = trackTime;
     if (shown) shown.painted = true;
     const inside = draw(context, visibleCourse, trackTime);
-    sound?.(inside);
-    if (usesStick()) paintStick();
-    paintPrompts();
+    if (!demo) sound?.(inside);
+    if (usesStick() && stick) paintStick();
+    if(context.measureText) paintPrompts();
     const inDrive = time >= driveStart() && time <= driveStart() + course.duration;
     const message = inDrive && replayPoseAt(course, trackTime).gap ? 'replayMissingPosition' : '';
     if (status.dataset.message !== message) {
@@ -9748,8 +10455,10 @@ function createDriveReplayViewer({ panel, canvas, onboard, drone: droneButton, o
     const placed = view === 'watch' ? watchFrom(trackTime) : isFlying() ? replayDroneAt(shownCourse, trackTime, roomNow(), drone) : null;
     standing = placed && !placed.view ? placed : null;
     // A broadcast also cuts to a camera on the car, which is drawn as that seat.
-    const shownView = placed ? placed.view ?? 'placed' : view === 'onboard' ? seat : view;
-    drawDriveReplay(target, shownCourse, trackTime, shownView, {
+    const seatView = seat === 'bonnet' ? 'onboard' :
+      seat === 'onboard' && panel.updateGarage ? 'cockpit' : seat;
+    const shownView = placed ? placed.view ?? 'placed' : view === 'onboard' ? seatView : view;
+    drawDriveReplay(target, bodyPaint ? { ...shownCourse, paint:bodyPaint } : shownCourse, trackTime, shownView, {
       orbit: placed?.view ? undefined : placed ?? orbit, look: placed?.view ? null : look,
       floor, backdrop, car, smoke, carScale: Number(carSize.value) / 100, lights: carLights.checked, chased: isChased(),
       parked: parkedNow(), flown: isFlying(),
@@ -9760,7 +10469,10 @@ function createDriveReplayViewer({ panel, canvas, onboard, drone: droneButton, o
   // Dragging reports faster than the video moves on, so leave the drawing to the next picture while it plays.
   function refresh() {
     if (isPlaying()) renderedAt = undefined;
-    else paint(true);
+    else if (stage.full && pointer && panel.updateGarage) {
+      renderedAt = undefined;
+      if (frame === undefined) frame = requestAnimationFrame(tick);
+    } else paint(true);
   }
 
   function stopDrawing() {
@@ -9794,12 +10506,20 @@ function createDriveReplayViewer({ panel, canvas, onboard, drone: droneButton, o
   }
 
   function tick(now) {
-    if (isWaitingForVideo(now)) {
+    const input = (pointer?.moved && renderedAt === undefined) || stick || keys.size || destination || returning || isDroneMoving();
+    if ((!input || now-paintedAt < 14) && isWaitingForVideo(now)) {
       frame = requestAnimationFrame(tick);
       return;
     }
     frame = undefined;
     paintedAt = now;
+    // The demo has no soundtrack. Skip lost wall time rather than jumping ahead
+    // in the loop when the browser resumes after a long frame.
+    if (demo && isPlaying()) {
+      const dt = Math.max(0, Math.min(67, now - (demoLast ?? now)));
+      demoLast = now;
+      video.currentTime = (video.currentTime + dt * video.playbackRate / 1000) % video.duration;
+    }
     relaxLook(now);
     if (isWalking()) stepWalk(now);
     else if (isFlying()) flyDrone(now);
@@ -9807,29 +10527,34 @@ function createDriveReplayViewer({ panel, canvas, onboard, drone: droneButton, o
   }
 
   function sync() {
+    if (starting) return;
     if (!panel.open || !course || !context) return;
     const knownDuration = Number.isFinite(video.duration) && video.duration > 0;
     seek.disabled = !knownDuration;
     if (knownDuration && Number(seek.max) !== video.duration) seek.max = String(video.duration);
     const playing = isPlaying();
+    if (!playing) demoLast = undefined;
     if (playing) watchVideoFrames();
     const label = playing ? 'replayPause' : 'replayPlay';
     if (label !== playLabel) {
       setUiText(play, label);
       playLabel = label;
     }
-    paint();
-    const moving = playing || returning || (isWalking() && walkingPush().some(Boolean)) || isDroneMoving();
+    // Audio timeupdate and pointer events can coincide with an already queued frame.
+    if (!stage.full || !playing || frame === undefined || video.seeking) paint();
+    const moving = playing || returning || (isWalking() && (destination || walkingPush().some(Boolean))) || isDroneMoving();
     if (moving && frame === undefined) frame = requestAnimationFrame(tick);
     if (!moving) {
+      started=0;
       stopDrawing();
       steppedAt = undefined;
     }
   }
 
   function setView(next) {
+    destination=null; panel.updateGarage?.(next,spot);
     if (next === 'orbit' && !orbit && course) {
-      const pose = replayPoseAt(course, video.currentTime - driveStart());
+      const pose = replayPoseAt(course, driveTime());
       orbit = { yaw: pose.heading - .7, pitch: .47 };
     }
     if (next === 'drone' && !drone && course) {
@@ -9843,6 +10568,7 @@ function createDriveReplayViewer({ panel, canvas, onboard, drone: droneButton, o
     seats.hidden = view !== 'onboard';
     spots.hidden = view !== 'watch';
     trackCar.hidden = !isWalking();
+    showTracking();
     stick = undefined;
     keys.clear();
     orbitHelp.hidden = !turnable;
@@ -9869,7 +10595,9 @@ function createDriveReplayViewer({ panel, canvas, onboard, drone: droneButton, o
   }
 
   function showTracking() {
-    trackCar.setAttribute('aria-pressed', String(walk?.walker.tracking ?? true));
+    const tracking = walk?.walker.tracking ?? true;
+    trackCar.setAttribute('aria-pressed', String(tracking));
+    panel.showCarReturn?.(isWalking() && !tracking);
   }
 
   function selectHeading(mode) {
@@ -9890,7 +10618,7 @@ function createDriveReplayViewer({ panel, canvas, onboard, drone: droneButton, o
       drone.yaw += dx;
       drone.pitch = Math.max(.15, Math.min(1.45, drone.pitch + dy));
       refresh();
-      sync();
+      if (frame === undefined) sync();
       return;
     }
     if (isSeated()) {
@@ -9908,7 +10636,7 @@ function createDriveReplayViewer({ panel, canvas, onboard, drone: droneButton, o
   // Where a garage cannot be drawn, the colors of the video surround the course instead.
   function buildBackdrop() {
     backdrop?.dispose?.();
-    backdrop = floor && (createReplayGarage(course, backdropChoice.value) ?? createReplayBackdrop(background));
+    backdrop = floor && (createReplayGarage(course, backdropChoice.value, !demo) ?? createReplayBackdrop(background));
   }
   function showBackdrop() {
     if (!floor) return;
@@ -9927,7 +10655,7 @@ function createDriveReplayViewer({ panel, canvas, onboard, drone: droneButton, o
   function showCarType() {
     if (!car) return;
     car.dispose();
-    car = createReplayCar(carModel());
+    car = createReplayCar(carModel(), !demo);
     // The colors were fitted to the outline of the previous shape.
     livery = undefined;
     realColor.disabled = !car;
@@ -9955,6 +10683,7 @@ function createDriveReplayViewer({ panel, canvas, onboard, drone: droneButton, o
     if (!livery) {
       const reading = livery = { image: undefined };
       setUiText(realColorStatus, 'replayReadingColor');
+      panel.liveryState?.('loading');
       try {
         reading.image = await readLivery?.(carModel()) ?? null;
       } catch (error) {
@@ -9964,29 +10693,53 @@ function createDriveReplayViewer({ panel, canvas, onboard, drone: droneButton, o
       if (livery === reading && car === painted) applyLivery();
       return;
     }
+    panel.liveryState?.(livery.image === undefined ? 'loading' : livery.image ? 'ready' : 'failed');
     setUiText(realColorStatus, livery.image === undefined ? 'replayReadingColor' : livery.image ? '' : 'replayNoColor');
   }
 
+  panel.garageAction = name => {
+    if(!course) return;
+    if(name==='focusCar') {
+      if (isWalking() && walk && !walk.walker.tracking) trackCar.onclick();
+      return;
+    }
+    if(name==='next') return selectSeat(({onboard:'bonnet',bonnet:'road',road:'wheel',wheel:'rear',rear:'onboard'})[seat]||'onboard');
+    if(name==='back') return isWalking()?panel.exitGarage():walkAgain();
+    if(name==='ride'||name==='tandem') return climbIn(name==='ride'?'onboard':'tandem');
+    if(name==='orbit') return setView('orbit');
+    walkAgain();
+    if(name!=='walk') usePlace(name);
+  };
   panel.ontoggle = () => {
     if (!panel.open) {
+      cancelStart();
       // The replay's sound has nothing to show for it once the picture is put away.
       video.pause();
       stopDrawing();
+      started=0;
       sound?.(false);
       pointer = undefined;
       return;
     }
-    if (!loadCourse) return;
+    if (!loadCourse || (panel.updateGarage && stage.full && course && !panel.entering)) return;
     if (course === undefined) course = loadCourse();
     context ??= canvas.getContext('2d');
     const available = Boolean(course && context);
-    rotationComparison.hidden = !available || !course.before;
+    rotationComparison.hidden = true;
     if (available && floor === undefined) {
       floor = createReplayFloor(course, background);
       buildBackdrop();
     }
-    if (available && !car) car = createReplayCar(carModel());
-    if (available && smokeSettings && !smoke) smoke = createReplaySmoke(course, smokeSettings);
+    if (available && !car) car = createReplayCar(carModel(), !demo);
+    if (available && smokeSettings && !smoke) {
+      smoke = createReplaySmoke(course, smokeSettings);
+      if (demo) {
+        // Keep both rear tires, emit at 15 Hz, and carry the last clouds through the loop.
+        smoke = smoke.filter((p,i)=>i%4<2);
+        const tail = smoke.filter(p=>p.t+p.life>course.duration);
+        smoke = tail.map(p=>({...p,t:p.t-course.duration})).concat(smoke);
+      }
+    }
     if (available) setUiText(corrected, 'replayAfterReference');
     canvas.hidden = !available;
     play.disabled = !available;
@@ -10028,24 +10781,68 @@ function createDriveReplayViewer({ panel, canvas, onboard, drone: droneButton, o
   for (const [name, button] of Object.entries(headingModes)) button.onclick = () => selectHeading(name);
   play.onclick = async () => {
     if (!course || !context) return;
+    if (starting) {
+      video.pause();
+      cancelStart();
+      sync();
+      return;
+    }
     if (status.dataset.message === 'replayPlayFailed') paint(true);
     if (!video.paused && !video.ended) {
       video.pause();
-    } else {
-      const activeCourse = course;
-      try {
-        await video.play();
-      } catch {
-        if (course === activeCourse) {
-          status.dataset.message = 'replayPlayFailed';
-          setUiText(status, 'replayPlayFailed');
+      sync();
+      return;
+    }
+    const media = video;
+    const rewind = !demo && (media.ended || (media.duration > 0 && media.currentTime >= media.duration));
+    let release, done, timer;
+    const request = starting = {
+      cancel() {
+        if (timer !== undefined) clearTimeout(timer);
+        if (done) media.removeEventListener?.('seeked', done);
+        done?.();
+        release?.();
+      },
+    };
+    try {
+      stopDrawing();
+      if (!demo) release = sound?.hold?.();
+      if (rewind) {
+
+        if (!release) {
+          const muted = media.muted;
+          media.muted = true;
+          release = () => { media.muted = muted; };
         }
+        media.currentTime = 0;
+      }
+      // Keep play() in the original tap for iOS, but wait for both playback
+      // and seek completion before opening the audio path and drawing.
+      const ready = media.play();
+      if (media.seeking && media.addEventListener) {
+        const sought = new Promise((resolve,reject) => {
+          done = resolve;
+          media.addEventListener('seeked', done, {once:true});
+          timer = setTimeout(() => media.seeking ? reject(new Error('Replay seek timed out')) : resolve(), 5000);
+        });
+        await Promise.all([ready,sought]);
+      } else await ready;
+    } catch {
+      if (starting === request && panel.open) {
+        media.pause();
+        status.dataset.message = 'replayPlayFailed';
+        setUiText(status, 'replayPlayFailed');
+      }
+    } finally {
+      if (starting === request) {
+        cancelStart();
+        sync();
       }
     }
-    sync();
   };
   seek.oninput = () => {
     if (!course || !Number.isFinite(video.duration)) return;
+    demoLast = undefined;
     video.currentTime = Number(seek.value);
     sync();
   };
@@ -10078,6 +10875,7 @@ function createDriveReplayViewer({ panel, canvas, onboard, drone: droneButton, o
   const isTurnable = () => isSeated() || isWalking() || isFlying() || (view === 'orbit' && orbit);
   canvas.onpointerdown = event => {
     if (event.button !== 0) return;
+    destination=null;
     if (isOnPrompt(event)) {
       event.preventDefault();
       prompt.run();
@@ -10087,10 +10885,10 @@ function createDriveReplayViewer({ panel, canvas, onboard, drone: droneButton, o
     if (usesStick() && !stick) {
       const { x, y, width, height } = touchAt(event);
       // One thumb walks from the lower left while the other looks around.
-      if (x < Math.min(width * .42, 150) && y > height * .4) {
+      if (x < width * (isWalking() ? .47 : .42) && y > height * (isWalking() ? .33 : .4)) {
         // Pushing off is how to get up from the sofa.
         if (isOnSofa()) walkAgain();
-        stick = { id: event.pointerId, x: event.clientX, y: event.clientY, dx: 0, dy: 0 };
+        stick = { start:touchAt(event), id: event.pointerId, x: event.clientX, y: event.clientY, dx: 0, dy: 0 };
         canvas.setPointerCapture(event.pointerId);
         paint(true);
         return;
@@ -10107,12 +10905,12 @@ function createDriveReplayViewer({ panel, canvas, onboard, drone: droneButton, o
       const dx = alongX / 34, dy = alongY / 34, size = Math.max(1, Math.hypot(dx, dy));
       stick.dx = dx / size;
       stick.dy = dy / size;
-      sync();
+      if (frame === undefined) sync();
       return;
     }
     if (pointer?.id !== event.pointerId) return;
     // A finger that only taps the car must not turn the drone away from it.
-    if (!pointer.moved && isFlying() && Math.hypot(event.clientX - pointer.from[0], event.clientY - pointer.from[1]) < 7) return;
+    if (!pointer.moved && Math.hypot(event.clientX - pointer.from[0], event.clientY - pointer.from[1]) < 7) return;
     const [dx, dy] = movedBy(event, pointer);
     pointer = { ...pointer, x: event.clientX, y: event.clientY, moved: true };
     // Every view turns the way the finger goes, as in a game.
@@ -10120,13 +10918,16 @@ function createDriveReplayViewer({ panel, canvas, onboard, drone: droneButton, o
   };
   canvas.onpointerup = canvas.onpointercancel = canvas.onlostpointercapture = event => {
     if (stick?.id === event.pointerId) {
+      const tapped=event.type==='pointerup' && Math.hypot(...movedBy(event,stick))<7;
       stick = undefined;
+      if(tapped) floorTap(event);
       paint(true);
       return;
     }
     if (pointer?.id !== event.pointerId) return;
     const tapped = event.type === 'pointerup' && !pointer.moved && performance.now() - pointer.at < 450;
     pointer = undefined;
+    if(tapped && isWalking()) floorTap(event);
     if (tapped && isFlying()) tapDrone(event);
     releaseLook();
   };
@@ -10177,7 +10978,12 @@ function createDriveReplayViewer({ panel, canvas, onboard, drone: droneButton, o
       fitCanvas();
     },
     setCourse(load, sourceBackground, smokeEffect = null, loadLivery = null) {
+      cancelStart();
       stopDrawing();
+      demo = Boolean(panel.demoClock);
+      video = panel.demoClock ?? sourceVideo;
+      demoLast = undefined;
+      started = 0;
       sound?.(false);
       floor?.dispose();
       car?.dispose();
@@ -10204,6 +11010,26 @@ function createDriveReplayViewer({ panel, canvas, onboard, drone: droneButton, o
       setView('watch');
     },
     setCarSize,
+    setPaint(palette) {
+      bodyPaint = palette;
+      paint(true);
+    },
+    previewCar(surface, palette) {
+      const ctx = surface.getContext('2d');
+      ctx.clearRect(0,0,surface.width,surface.height);
+      const yaw = 2.19, pitch = .24, focal = surface.width * 1.38;
+      const camera = aimedReplayCamera(null,-Math.cos(yaw)*1.63,.55,-Math.sin(yaw)*1.63,yaw,pitch,0,focal);
+      const color = palette ?? course.paint;
+      if (!car?.paint(ctx, point => camera.camera(...point), {
+        focal, near:.03, reach:10, heading:0, paint:color[4], steer:-.18, distance:0,
+        open:false, hidden:false, roll:0, pitch:0, smoke:[], light:[1,1,1], lit:true,
+      })) {
+        drawDriveReplay(ctx,{ ...course,points:[{t:0,x:0,z:0,heading:0}],paint:color },0,'placed',{
+          orbit:{eye:[camera.eyeX,camera.eyeHeight,camera.eyeZ],yaw,pitch,tilt:0,lens:1.38},
+          floor:{paint:()=>true}
+        });
+      }
+    },
     setCarType,
     showCarType,
     setRealColor,
@@ -10226,6 +11052,13 @@ function createDriveReplayViewer({ panel, canvas, onboard, drone: droneButton, o
 function createReplayFullscreen({ stage, button, viewer, page = window, sheet = document }) {
   const { screen } = page;
   let open = false;
+  let scrollX, scrollY;
+
+  function guardGesture(event) {
+    // Keep tray scrolling and slight finger movement on buttons native.
+    if (event.touches.length === 1 && event.target.closest?.('.garageTray, .gFloat, .garageSetup')) return;
+    if (event.cancelable) event.preventDefault();
+  }
 
   function arrange() {
     if (!open) return;
@@ -10237,13 +11070,23 @@ function createReplayFullscreen({ stage, button, viewer, page = window, sheet = 
   }
 
   function show(full) {
+    if (open === full) return;
+    if (full) {
+      scrollX = page.scrollX;
+      scrollY = page.scrollY;
+      sheet.documentElement.style.setProperty('--garage-page-top', `${-scrollY}px`);
+      stage.addEventListener('touchmove', guardGesture, { passive: false, capture: true });
+    }
     open = full;
     stage.classList.toggle('replayFull', full);
     sheet.documentElement.classList.toggle('replayFullOpen', full);
     setUiText(button, full ? 'replayFullExit' : 'replayFull');
     if (full) return arrange();
+    stage.removeEventListener('touchmove', guardGesture, true);
+    sheet.documentElement.style.removeProperty('--garage-page-top');
     stage.classList.remove('replayTurned');
     viewer.fit({ full: false, turned: false });
+    page.scrollTo({ left: scrollX, top: scrollY, behavior: 'instant' });
   }
 
   async function enter() {
@@ -10618,7 +11461,7 @@ function createReplaySound(video, tone) {
     if (!Context) return;
     // Sound that passes through here would fall silent with an iPhone's mute switch, unlike a video's own.
     if (navigator.audioSession) navigator.audioSession.type = 'playback';
-    audio = new Context();
+    audio = new Context({ latencyHint: 'interactive' });
     audio.onstatechange = connect;
     // A browser lets the sound start only from a tap or a key.
     video.addEventListener('play', wake);
@@ -10628,8 +11471,9 @@ function createReplaySound(video, tone) {
     wake();
   }
 
+  let held = false;
   function update() {
-    if (!outside) return;
+    if (!outside || held) return;
     const next = wanted ? 1 : 0;
     if (next === level) return;
     level = next;
@@ -10641,11 +11485,33 @@ function createReplaySound(video, tone) {
     }
   }
 
-  return inside => {
+  const route = inside => {
     wanted = Boolean(inside);
     if (wanted && !audio) start();
     update();
   };
+  // Guard both signal paths during an explicit rewind. Do not create a new
+  // AudioContext for listeners still using the original native audio.
+  route.hold = () => {
+    if (!outside) return null;
+    held = true;
+    for (const node of [outside,cabin]) {
+      node.gain.cancelScheduledValues(audio.currentTime);
+      node.gain.setValueAtTime(0,audio.currentTime);
+    }
+    return () => {
+      held = false;
+      level = wanted ? 1 : 0;
+      const now = audio.currentTime;
+      for (const [node,value] of [[outside,1-level],[cabin,level]]) {
+        node.gain.cancelScheduledValues(now);
+        node.gain.setValueAtTime(0,now);
+        node.gain.setValueAtTime(0,now+.012);
+        node.gain.linearRampToValueAtTime(value,now+.030);
+      }
+    };
+  };
+  return route;
 }
 
 (()=>{const $=id=>document.getElementById(id),v=$('video'),ov=$('overlay'),o=ov.getContext('2d'),cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true}),pendingVideoFrames=new Set(),nativeVideoFrameCallback=v.requestVideoFrameCallback?.bind(v);if(nativeVideoFrameCallback)v.requestVideoFrameCallback=callback=>{let id=nativeVideoFrameCallback((...args)=>{pendingVideoFrames.delete(id);callback(...args)});pendingVideoFrames.add(id);return id};const clearPendingVideoFrames=()=>{pendingVideoFrames.forEach(id=>v.cancelVideoFrameCallback?.(id));pendingVideoFrames.clear()};let roi=null,backgroundFrame=null,introOverlay=null;
@@ -10675,7 +11541,7 @@ const replayClock = $('replayClock');
 let replayClockUrl = null;
 // The 3D replay is not announced yet: it is shown only on a device that once opened the page with `?3d` at the end of
 // its address, and `?3d=off` hides it there again. The cuts from the car's cameras do not depend on it.
-const replayUnlocked = (() => {
+const replayUnlocked = (() => {return true;
   const key = 'drift-echo-3d';
   const asked = /[?&]3d(?:=([^&]*))?(?:&|$)/.exec(window.location?.search ?? '');
   const wanted = asked && asked[1] !== 'off';
@@ -10702,7 +11568,9 @@ const driveReplayViewer = createDriveReplayViewer({
   carType: $('replayCarType'), realColor: $('replayRealColor'), realColorStatus: $('replayRealColorStatus'),
   carLights: $('replayCarLights'), chaseCar: $('replayChaseCar'), getOut: $('replayGetOut'), backdropChoice: $('replayBackdrop'),
   video: replayClock, driveStart: () => outputSourceStart,
-  sound: createReplaySound(replayClock, () => DriftAudio.cabinTone),
+  // Keep native audio for the entire live replay. Switching back to the outside
+  // mix cannot detach a MediaElementSource from this element. Export mixes separately.
+  sound: null,
 });
 // Only one of the two plays at a time: the finished video, or the 3D replay with the sound of the original.
 replayClock.onloadedmetadata = replayClock.ontimeupdate = replayClock.onseeking = replayClock.onseeked =
@@ -10711,7 +11579,7 @@ replayClock.onplay = () => {
   outputVideo.pause();
   driveReplayViewer.sync();
 };
-createReplayFullscreen({ stage: $('replayStage'), button: $('replayFull'), viewer: driveReplayViewer });
+const garageScreen = createReplayFullscreen({ stage: $('replayStage'), button: $('replayFull'), viewer: driveReplayViewer });
 const replayFilename = 'drift-echo-3d.mp4';
 let replayVideo = null, replayVideoSource = null, outputSourceStart = 0;
 
@@ -11295,6 +12163,7 @@ $('file').onchange = async event => {
   pendingCarSelection = selectionPointerRelease = null;
   resetOutput();
   driveReplayViewer.setCarSize(null);
+  $('driveReplay').restorePaint?.(null);
   driveReplayViewer.setCarType('sedan');
   driveReplayViewer.setRealColor(false);
   driveReplayViewer.setBackdrop('loft');
@@ -11846,10 +12715,10 @@ function captureSprite(frame, position, time, capture) {
 $('csv').onclick = () => {
   if (!driveTrack) return;
   const header = 'time_s,x_px,y_px,heading_deg,travel_deg,drift_deg,speed_px_s,scale_speed_kmh,quality';
-  const pxPerMm = driveTrack.shape.length / Number($('carLen').value);
+  const lengthMm = Number($('carLen').value);
   const rows = driveTrack.samples.map(row => [
     row.t, row.x, row.y, row.heading * 180 / Math.PI, row.travel * 180 / Math.PI,
-    row.drift, row.speed, row.speed / pxPerMm * 28 * .0036, row.quality,
+    row.drift, row.speed, replayScaleKmh(row.speed / driveTrack.shape.length, lengthMm), row.quality,
   ].map(value => value === null ? '' : Number(value).toFixed(3)).join(','));
   download(new Blob([[header, ...rows].join('\n')], { type: 'text/csv' }), 'drift-dna.csv');
 };
@@ -12042,6 +12911,7 @@ function readEditEffects() {
     replayCarSize: Number($('replayCarSize').value),
     replayCarSizeChosen: driveReplayViewer.isCarSizeChosen(),
     replayCarType: $('replayCarType').value,
+    replayPaintId: $('driveReplay').paintId ?? null,
     replayRealColor: $('replayRealColor').checked,
     replayCarLights: $('replayCarLights').checked,
     replayBackdrop: $('replayBackdrop').value,
@@ -12065,6 +12935,10 @@ function applyEditEffects(effects) {
   // Edits saved before sizes were measured count as chosen only if moved from 100%.
   const sizeChosen = effects.replayCarSizeChosen ?? effects.replayCarSize !== 100;
   driveReplayViewer.setCarSize(sizeChosen ? effects.replayCarSize : null);
+  // Old edits also stored the default sedan. Only non-default settings prove a choice.
+  const legacyPaint = effects.replayRealColor ? 'original' :
+    effects.replayCarType && effects.replayCarType !== 'sedan' ? 'auto' : null;
+  $('driveReplay').restorePaint?.(effects.replayPaintId ?? legacyPaint);
   driveReplayViewer.setCarType(effects.replayCarType);
   driveReplayViewer.setRealColor(effects.replayRealColor ?? false);
   driveReplayViewer.setLights(effects.replayCarLights ?? true);
@@ -12120,7 +12994,10 @@ function showOutputPreview() {
     const { videoWidth, videoHeight, duration } = v;
     let course = driveTrack.replayCourse;
     loadCourse = () => {
-      if (course === undefined) course = createReplayCourse(samples, projection, car, videoWidth, videoHeight, duration);
+      if (course === undefined) {
+        course = createReplayCourse(samples, projection, car, videoWidth, videoHeight, duration);
+        if (course) course.lengthMm = Number($('carLen').value);
+      }
       return course;
     };
     const file = activeEdit?.file, background = cachedBackground?.frame, tilt = Number($('groundAngle').value);
@@ -12131,7 +13008,15 @@ function showOutputPreview() {
       if (!replayLiveries.has(drive)) replayLiveries.set(drive, new Map());
       const readings = replayLiveries.get(drive);
       if (!readings.has(model)) {
-        const reading = readReplayLivery({ file, samples, course: drive, projection, tilt, background, model, signal });
+        const reading = readReplayLivery({ file, samples, course: drive, projection, tilt, background, model, signal })
+          .catch(error => {
+            if (signal?.aborted) throw error;
+            return null;
+          })
+          .then(image => {
+            signal?.throwIfAborted();
+            return image ?? replayCutoutLivery(car);
+          });
         readings.set(model, reading);
         reading.catch(() => readings.delete(model));
       }
@@ -12551,6 +13436,7 @@ function saveFinishedEdit(edit) {
 }
 
 function saveReplayChoice(choice) {
+  if ($('driveReplay').demoClock) return;
   const edit = activeEdit;
   const previous = edit?.finished?.effects;
   if (!previous || Object.entries(choice).every(([name, value]) => previous[name] === value)) return;
@@ -12562,6 +13448,7 @@ $('replayCarSize').onchange = () =>
   saveReplayChoice({ replayCarSize: Number($('replayCarSize').value), replayCarSizeChosen: true });
 $('replayCarType').onchange = event => {
   driveReplayViewer.showCarType();
+  if ($('driveReplay').rememberCar) return $('driveReplay').rememberCar();
   return saveReplayChoice({ replayCarType: event.target.value });
 };
 $('replayBackdrop').onchange = event => {
@@ -12573,6 +13460,7 @@ $('replayCarLights').onchange = event => {
   return saveReplayChoice({ replayCarLights: event.target.checked });
 };
 $('replayRealColor').onchange = event => {
+  if ($('driveReplay').changeOriginal) return $('driveReplay').changeOriginal(event.target.checked);
   driveReplayViewer.showLivery();
   return saveReplayChoice({ replayRealColor: event.target.checked });
 };
@@ -13546,5 +14434,349 @@ $('analyze').onclick = async () => {
   }
 };
 connectLanguageControl($('uiLanguage'));
+
+// Keep the original controls and their handlers as the single source of settings.
+function mountGarage(){
+  const clock=()=>panel.demoClock ?? replayClock;
+  const panel=$('driveReplay'), stage=$('replayStage'), summary=panel.querySelector('summary');
+  function node(tag,parent,cls,key){
+    const el=document.createElement(tag);
+    el.className=cls;
+    if(key) el.dataset.i18n=key, setUiText(el,key);
+    parent.append(el);
+    return el;
+  }
+  function button(parent,cls,key,run){
+    const b=node('button',parent,cls,key);
+    b.type='button'; b.onclick=run; return b;
+  }
+  if (new URLSearchParams(location.search).has('fps')) {
+    const meter=node('output',stage,'');
+    meter.style.cssText='position:absolute;bottom:10px;left:45%;pointer-events:none;color:#fff;background:#111c;padding:5px 9px;border-radius:8px;font:12px monospace';
+    const recent=[];
+    const log=document.createElement('pre');
+    log.style.cssText='font:12px/1.6 monospace;color:#ffe1a3;white-space:pre-wrap';
+    panel.reportGap=(ms,mode,time,width)=>{
+      if(document.hidden) return;
+      recent.unshift(Math.round(ms)+' ms · '+mode+' · '+time.toFixed(1)+'s · '+width+'px');
+      recent.length=Math.min(5,recent.length);
+    };
+    panel.showLog=parent=>{
+      log.textContent=recent.length?'100 ms+  /  最近の停止（新しい順）\n'+recent.join('\n'):'100 ms+  /  記録なし';
+      parent.append(log);
+    };
+    panel.reportFrames=(fps,w,h,peak)=>meter.textContent=fps.toFixed(1)+' fps · '+w+'×'+h+' · MAX '+Math.round(peak)+' ms';
+  }
+  const tray=node('section',stage,'garageTray'), pages={};
+  const close=button(tray,'garageClose',null,()=>show(null));
+  close.textContent='×';close.setAttribute('aria-label','Close');
+  let active;
+  function show(name){
+    active=name;
+    if(name==='map') panel.showLog?.(pages.map);
+    if(name==='bench') mark(benchColors,panel.paintId ?? 'auto');
+    tray.hidden=!name;
+    for(const id in pages) pages[id].hidden=name!==id;
+    tray.scrollTop=0;
+    if(!name) $('replayCanvas').focus({preventScroll:true});
+  }
+  for(const id of ['map','bench','save','time']) pages[id]=node('div',tray,'gPage '+id);
+  const map=pages.map;
+  node('strong',map,'','garageMap');
+  const grid=node('div',map,'garageGrid');
+  for(const [name,key] of Object.entries({walk:'replayWalk',sofa:'replaySofa',monitor:'replayPlaceMonitor',drone:'replayDrone',ride:'garageRide',tandem:'replayTandemSeat',orbit:'replayOrbit',bench:'garageBench',save:'garageSave'})){
+    const b=button(grid,'',key,()=>{show(null);if(pages[name])show(name);else panel.garageAction(name)});
+    b.dataset.place=name;
+  }
+  node('p',map,'','garageHelp');
+  map.append($('replayTrackCar'));
+  node('strong',pages.bench,'','garageBench');
+  pages.bench.append(...panel.querySelectorAll('.driveReplaySize,.replayCarLook'));
+  // A choice belongs to one edit. Keep the standalone demo out of edit history.
+  const demoKey='drift-echo-demo-car-v1';
+  let demoChoice;
+  try { demoChoice=JSON.parse(localStorage.getItem(demoKey)); } catch {}
+  const type=$('replayCarType'), real=$('replayRealColor');
+  const paints={
+    auto:null, white:[237,237,230], black:[45,49,56], red:[222,38,43],
+    orange:[255,123,25], blue:[36,104,225], purple:[138,65,199]
+  };
+  const palette=id=>Array.isArray(paints[id]) ? [.84,.96,.70,.90,1.08].map(shade=>
+    'rgb('+paints[id].map(v=>Math.min(255,Math.round(v*shade))).join(', ')+')') : null;
+  function rememberCar(){
+    const values={replayCarType:type.value,replayPaintId:panel.paintId,replayRealColor:real.checked};
+    if(!panel.demoClock) return saveReplayChoice(values);
+    demoChoice=values;
+    try { localStorage.setItem(demoKey,JSON.stringify(values)); } catch {}
+  }
+  function choosePaint(id){
+    panel.paintId=id;
+    driveReplayViewer.setPaint(palette(id));
+    driveReplayViewer.setRealColor(id==='original');
+  }
+  function swatches(parent,select){
+    const row=node('div',parent,'garageSwatches');
+    for(const [name,rgb] of Object.entries(paints)){
+      const b=button(row,'',null,()=>select(name));
+      b.dataset.paint=name;
+      b.style.setProperty('--body-color',rgb?'rgb('+rgb.join(',')+')':'conic-gradient(#ffb542,#e54652,#8567df,#4cbada,#49ca96,#ffb542)');
+      bindUiText(b,()=>{b.title=uiText('paint_'+name);b.setAttribute('aria-label',b.title)});
+    }
+    return row;
+  }
+  function mark(row,id){
+    for(const b of row.children) b.setAttribute('aria-pressed',String(b.dataset.paint===id));
+  }
+  const benchColors=swatches(pages.bench,id=>{
+    choosePaint(id);
+    mark(benchColors,id);
+    rememberCar();
+  });
+  pages.bench.querySelector('.replayCarLook').after(benchColors);
+  panel.rememberCar=rememberCar;
+  panel.restorePaint=id=>{
+    panel.paintId=Object.hasOwn(paints,id)||id==='original'?id:null;
+    driveReplayViewer.setPaint(palette(panel.paintId));
+  };
+
+  const setup=node('section',stage,'garageSetup');
+  setup.hidden=true;
+  setup.setAttribute('role','dialog');
+  setup.setAttribute('aria-modal','true');
+  setup.setAttribute('aria-labelledby','garageChooseTitle');
+  const display=node('div',setup,'carDisplay');
+  button(display,'setupExit','garageExit',()=>panel.exitGarage());
+  const preview=node('canvas',display,'carPreview');
+  preview.width=760;preview.height=420;
+  const form=node('div',setup,'carForm');
+  node('small',form,'').textContent='DRIFT ECHO   /   GARAGE';
+  node('h2',form,'','garageChoose').id='garageChooseTitle';
+  const model=type.cloneNode(true);
+  model.id='garageModel';
+  model.disabled=false;
+  bindUiText(model,()=>model.setAttribute('aria-label',uiText('replayCarType')));
+  form.append(model);
+  const pager=node('div',display,'carPager');
+  pager.setAttribute('aria-hidden','true');
+  const dots=Array.from(model.options,()=>node('span',pager,''));
+  // Native fullscreen can suppress the CSS rotation even on an upright phone.
+  const rotatedDisplay=()=>getComputedStyle(stage).transform!=='none';
+  let swipe;
+  display.onpointerdown=e=>{
+    if(model.disabled || e.button!==0 || e.target.closest('button')) return;
+    if(!e.isPrimary){swipe=null;return}
+    swipe={id:e.pointerId,x:e.clientX,y:e.clientY,turned:rotatedDisplay()};
+    display.setPointerCapture(e.pointerId);
+  };
+  display.onpointercancel=display.onlostpointercapture=e=>{
+    if(swipe?.id===e.pointerId) swipe=null;
+  };
+  display.onpointerup=e=>{
+    if(swipe?.id!==e.pointerId) return;
+    const {x,y,turned}=swipe;
+    swipe=null;
+    if(setup.hidden || turned!==rotatedDisplay()) return;
+    const dx=turned?e.clientY-y:e.clientX-x;
+    const dy=turned?x-e.clientX:e.clientY-y;
+    if(Math.abs(dx)<32 || Math.abs(dx)<1.35*Math.abs(dy)) return;
+    const count=model.options.length;
+    model.selectedIndex=(model.selectedIndex+(dx<0?1:-1)+count)%count;
+    refreshCar();
+  };
+  const colorName=node('div',form,'paintName');
+  let draft, prior;
+  const colors=swatches(form,id=>{draft=id;refreshCar()});
+  const cutout=button(form,'useCutout','replayRealColor',()=>{
+    draft=draft==='original'?'auto':'original';
+    refreshCar();
+  });
+  const notice=node('div',display,'cutoutNotice');
+  notice.setAttribute('role','status');
+  panel.liveryState=state=>{
+    if(setup.hidden || draft!=='original') return;
+    start.disabled=state!=='ready';
+    notice.hidden=state==='ready';
+    setUiText(notice,state==='loading'?'replayReadingColor':state==='failed'?'replayNoColor':'');
+    driveReplayViewer.previewCar(preview,null);
+  };
+  function refreshCar(){
+    dots.forEach((dot,index)=>dot.classList.toggle('current',index===model.selectedIndex));
+    const original=draft==='original';
+    start.disabled=original;
+    notice.hidden=true;
+    cutout.setAttribute('aria-pressed',String(original));
+    if(!original && real.checked) driveReplayViewer.setRealColor(false);
+    driveReplayViewer.setCarType(model.value);
+    mark(colors,draft);
+    setUiText(colorName,'paint_'+draft);
+    if(original) driveReplayViewer.setRealColor(true);
+    else driveReplayViewer.previewCar(preview,palette(draft));
+  }
+  model.onchange=refreshCar;
+  const start=button(form,'startDrive','garageStart',()=>{
+    if(setup.hidden) return;
+    choosePaint(draft);
+    rememberCar();
+    closeSetup();
+    startDrive();
+  });
+  function closeSetup(){
+    swipe=null;
+    panel.choosingCar=false;
+    setup.hidden=true;
+    for(const child of stage.children) if(child!==setup) child.inert=false;
+    stage.classList.remove('choosingCar');
+    prior=null;
+  }
+  function cancelSetup(){
+    if(!prior) return;
+    draft='auto';
+    driveReplayViewer.setRealColor(false);
+    driveReplayViewer.setCarType(prior);
+    closeSetup();
+  }
+  function pickCar(){
+    clock().pause();
+    pager.hidden=model.disabled=type.disabled;
+    cutout.hidden=Boolean(panel.demoClock)||real.disabled;
+    tip.hidden=true;
+    prior=model.value=type.value;
+    draft='auto';
+    panel.choosingCar=true;
+    setup.hidden=false;
+    stage.classList.add('choosingCar');
+    for(const child of stage.children) if(child!==setup) child.inert=true;
+    refreshCar();
+    model.focus({preventScroll:true});
+  }
+  panel.changeOriginal=enabled=>{
+    choosePaint(enabled?'original':'auto');
+    mark(benchColors,panel.paintId);
+    return rememberCar();
+  };
+  node('strong',pages.save,'','garageSave');
+  pages.save.append(panel.querySelector('.replaySaving'),$('replaySaveStatus'));
+  node('strong',pages.time,'','garageTime');
+  pages.time.append(panel.querySelector('.driveReplayTransport'));
+  for(const rate of [.25,.5,1,2]){
+    const b=button(pages.time,'',null,()=>{clock().playbackRate=rate;updateRate()});
+    b.textContent=rate+'×';b.dataset.rate=rate;
+  }
+  function updateRate(){for(const b of pages.time.querySelectorAll('[data-rate]')) b.setAttribute('aria-pressed',Number(b.dataset.rate)===clock().playbackRate)}
+  updateRate();
+  const back=button(stage,'gFloat gBack','garageExit',()=>active?show(null):panel.garageAction('back'));
+  button(stage,'gFloat gMap','garageMap',()=>show('map'));
+  button(stage,'gFloat gTime','garageTime',()=>show('time'));
+  const focusCar=button(stage,'gFloat gFocusCar','garageFocusCar',()=>{
+    panel.garageAction('focusCar');
+    $('replayCanvas').focus({preventScroll:true});
+  });
+  focusCar.hidden=true;
+  panel.showCarReturn=visible=>{focusCar.hidden=!visible};
+  const seat=button(stage,'gFloat gSeat','garageSeat',()=>panel.garageAction('next'));
+  const tip=node('div',stage,'gTip','garageHelp');
+  panel.openBench=()=>show('bench');
+  panel.updateGarage=(view,spot)=>{
+    seat.hidden=view!=='onboard';
+    if(view==='onboard') tip.hidden=true;
+    setUiText(back,view==='onboard'?'replayGetOut':view==='watch'&&spot==='walk'?'garageExit':'replayStepBack');
+    stage.dataset.mode=view==='watch'?spot:view;
+  };
+  panel.exitGarage=()=>{cancelSetup();garageScreen.leave();panel.open=false;clock().pause()};
+  let timer;
+  function enter(){
+    outputVideo.pause();
+    if(panel.demoClock){
+      panel.restorePaint(demoChoice?.replayPaintId);
+      driveReplayViewer.setCarType(demoChoice?.replayCarType);
+      driveReplayViewer.setRealColor(false);
+    }
+    panel.entering=true;
+    panel.open=true;panel.ontoggle();
+    if($('replayCanvas').hidden) {panel.entering=false;return;}
+    show(null);
+    updateRate();
+    garageScreen.enter();
+    panel.entering=false;
+    if(!panel.paintId) return pickCar();
+    startDrive();
+  }
+  function startDrive(){
+    panel.garageAction('walk');
+    $('replayCanvas').focus({preventScroll:true});
+    tip.hidden=false;clearTimeout(timer);timer=setTimeout(()=>tip.hidden=true,4600);
+    if(clock().paused) $('replayPlay').click();
+  }
+  summary.onclick=e=>{e.preventDefault();if(panel.open)panel.exitGarage();else enter()};
+  new MutationObserver(()=>{if(panel.open&&!garageScreen.open)panel.open=false}).observe(stage,{attributes:true,attributeFilter:['class']});
+  stage.addEventListener('pointerdown',e=>{tip.hidden=true;if(active&&!tray.contains(e.target)){show(null);e.stopPropagation()}},true);
+  panel.addEventListener('toggle',()=>{if(!panel.open){cancelSetup();if(garageScreen.open)garageScreen.leave()}});
+  return enter;
+}
+const enterGarage=typeof MutationObserver==="function" ? mountGarage() : null;
+(function demo(){
+ const btn=$('launchDemo');btn.disabled=false;btn.textContent='▶　デモ走行を始める';
+ const panel=$('driveReplay'), parent=panel.parentNode, next=panel.nextSibling;
+ btn.onclick=()=>{
+   const c=document.createElement('canvas');c.width=600;c.height=400;
+   const g=c.getContext('2d');
+   g.fillStyle='#4a4947';g.fillRect(0,0,600,400);
+   const samples=[], duration=8, frames=duration*30;
+   // Time by distance, accelerating out of each loop towards the crossover.
+   const arc=[0], step=Math.PI*2/1440;
+   for(let j=1;j<=1440;j++){
+     const a=(j-.5)*step;
+     const distance=Math.hypot(194*Math.cos(a),190*Math.cos(2*a))*step;
+     arc.push(arc[j-1]+distance/(1+.38*Math.cos(a)**4));
+   }
+   let j=1;
+   for(let i=0;i<=frames;i++){
+     const target=arc[1440]*i/frames;
+     while(j<1440 && arc[j]<target) j++;
+     const a=(j-1+(target-arc[j-1])/(arc[j]-arc[j-1]))*step;
+     const x=300+194*Math.sin(a),y=200+95*Math.sin(2*a);
+     const tangent=Math.atan2(190*Math.cos(2*a),194*Math.cos(a))*180/Math.PI;
+     const drift=56*Math.tanh(3.7*Math.sin(a+.08))*(1-.22*Math.cos(a)**4);
+     samples.push({x,y,t:i/30,travel:tangent*replayRadians,heading:(tangent-drift)*replayRadians});
+     if(i)g.lineTo(x,y);else g.moveTo(x,y);
+   }
+   g.lineJoin='round';
+   for(const [width,color] of [[108,'#cbc4af'],[102,'#34373a']]){
+     g.lineWidth=width;g.strokeStyle=color;g.stroke();
+   }
+   // Analytic samples have no tracking noise. Pad both ends for the driver's gaze and suspension.
+   const padded=Array.from({length:frames+121},(_,k)=>{
+     const i=k-60, p=samples[(i+frames)%frames];
+     return {t:i/30,x:(p.x-300)/40,z:(p.y-200)/40,heading:p.heading,travel:p.travel,stopped:false};
+   });
+   const points=addReplayChassis(addReplayFollow(addReplayOnboardGaze(padded))).slice(60,61+frames);
+   const course={points,path:replayCoursePath(points),origin:{x:300,y:200},carLength:40,projection:null,
+     carScale:1,duration,paint:replayPaintPalette(),breadth:.46};
+   const oldStart=outputSourceStart, previousCar=readEditEffects();
+   document.body.append(panel);
+   outputVideo.pause();
+   replayClock.pause();
+   panel.demoClock={duration, currentTime:0, playbackRate:1, paused:true,
+     play(){this.paused=false}, pause(){this.paused=true}};
+   outputSourceStart=0;
+   driveReplayViewer.setCourse(()=>course,{W:600,H:400,scale:1,p:g.getImageData(0,0,600,400).data}, {amount:1.35,startAngle:21,dust:false});
+   const hidden=[...panel.querySelectorAll('[data-place=save]')];
+   hidden.push($('replayRealColor').closest('label'));hidden.forEach(e=>e.hidden=true);
+   panel.addEventListener('toggle',function restore(){
+     if(panel.open)return;
+     panel.removeEventListener('toggle',restore);
+     panel.demoClock=null;
+     outputSourceStart=oldStart;
+     hidden.forEach(e=>e.hidden=false);
+     driveReplayViewer.setCourse(null);
+     panel.restorePaint(previousCar.replayPaintId);
+     driveReplayViewer.setCarType(previousCar.replayCarType);
+     driveReplayViewer.setRealColor(previousCar.replayRealColor);
+     parent.insertBefore(panel,next);
+   });
+   enterGarage();
+ };
+ new MutationObserver(()=>$('demoLanding').hidden=!!replayClockUrl).observe(replayClock,{attributes:true,attributeFilter:['src']});
+})();
 })();
 </script></body></html>
