@@ -536,7 +536,9 @@ input[type=range] { width: 100%; height: 34px; margin: 0; accent-color: var(--in
 .replayStage.replayFull canvas, .replayStage.replayFull .gFloat { touch-action: none; }
 .replayStage.replayFull .garageTray { overscroll-behavior: contain; }
 .replaySaving { margin-top: 12px; gap: 8px; }
-.replaySaving button { flex: 1 1 auto; }
+.replaySaving { flex-direction: column; align-items: stretch; }
+#replayStage .garageTray #replayShift { border-color: #ffca7699; color: #ffda9c; background: #ffca7614; }
+#replayStage .garageTray .replaySaving button:disabled { opacity: .48; }
 .replayStage.replayFull {
   position: fixed;
   inset: 0;
@@ -1008,6 +1010,7 @@ input[type=range] { width: 100%; height: 34px; margin: 0; accent-color: var(--in
     <div class="replayCarLook"><label class="replayCarType"><span data-i18n="replayBackdrop">背景</span><select id="replayBackdrop"><option value="loft" selected data-i18n="replayGarageLoft">コンクリートのガレージ（暖色）</option><option value="mono" data-i18n="replayGarageMono">コンクリートのガレージ（黒）</option><option value="day" data-i18n="replayGarageDay">コンクリートのガレージ（朝）</option><option value="wood" data-i18n="replayGarageWood">木造のガレージ</option><option value="video" data-i18n="replayBackdropVideo">動画の色</option></select></label></div>
     <div class="row replaySaving">
       <button id="replayMake" type="button" data-i18n="replayMake">この視点で動画を作る</button>
+      <button id="replayShift" type="button" data-i18n="replayShift">実写 → 3D → 実写で動画を作る</button>
       <button id="replaySave" type="button" class="primary" data-i18n="replaySave" hidden>3D動画を保存</button>
     </div>
     <p id="replaySaveStatus" class="status" role="status"></p>
@@ -1294,7 +1297,7 @@ var DriftAudio=(()=>{var pn=Object.defineProperty;var Ac=Object.getOwnPropertyDe
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */var hc=Symbol.for("mediabunny loaded");globalThis[hc]&&U._error(`[WARNING]
-Mediabunny was loaded twice. This will likely cause Mediabunny not to work correctly. Check if multiple dependencies are importing different versions of Mediabunny, or if something is being bundled incorrectly.`);globalThis[hc]=!0;function td(r,e,t,i,s=.71){let o=10**(i/40),n=2*Math.PI*t/e,a=Math.cos(n),c=Math.sin(n)/(2*s),l,u,d,f,h,m;if(r==="band")[l,u,d]=[1+c*o,-2*a,1-c*o],[f,h,m]=[1+c/o,-2*a,1-c/o];else{let y=r==="low"?1:-1,b=2*Math.sqrt(o)*c,A=y*a;l=o*(o+1-(o-1)*A+b),u=y*2*o*(o-1-(o+1)*A),d=o*(o+1-(o-1)*A-b),f=o+1+(o-1)*A+b,h=y*-2*(o-1+(o+1)*A),m=o+1+(o-1)*A-b}let p=0,g=0;return y=>{let b=(l*y+p)/f;return p=u*y-h*b+g,g=d*y-m*b,b}}function rd(r,e){let t=0;for(let{start:i,end:s}of r){let o=Math.min(e-i,s-e)/.05+.5;t=Math.max(t,Math.min(1,o))}return t*t*(3-2*t)}function mc(r){let e=Math.abs(r)-.7;return e<=0?r:Math.sign(r)*(.7+.3*Math.tanh(e/.3))}var hn={bands:[{type:"low",frequency:500,decibels:-6},{type:"band",frequency:1400,decibels:7},{type:"high",frequency:6e3,decibels:-8}],closeness:1.4,limit:mc};function pc(r,e,t){let i=Array.from({length:e},()=>hn.bands.map(({type:o,frequency:n,decibels:a})=>td(o,r,n,a))),{closeness:s}=hn;return{process(o,n){for(let[a,c]of o.entries())for(let l=0;l<c.length;l++){let u=i[a].reduce((f,h)=>h(f),c[l]),d=rd(t,n+l/r);d&&(c[l]+=(mc(u*s)-c[l])*d)}}}}var mn=new Map;function id(r,e,t,i,s,o,n,a){let c=[r,e,t,i,s,o,n,a].join(),l=mn.get(c);if(l)return l;let u=t===90||t===270,d=(m,p,g,y,b)=>{let A=new Int32Array(m),S=new Int32Array(m),T=new Int32Array(m);for(let E=0;E<m;E++){let I=x=>{let C=Math.max(0,Math.min(p-1,Math.floor((E+x)/m*p)));return g?p-1-C:C};A[E]=I(.25)*y,S[E]=I(.75)*y,T[E]=(I(.5)>>1)*b}return{first:A,second:S,chroma:T}},f=u?d(i,e,t===90,o,n):d(i,r,t===180,1,a),h=u?d(s,r,t===270,1,a):d(s,e,t===180,o,n);return l={columns:f,rows:h},mn.size>8&&mn.clear(),mn.set(c,l),l}function gc(r){return r==="NV12"||r==="I420"}function wc(r,e,t,i,s,o,n,a,c={}){let l=t==="NV12",[u,d,f=d]=e,{columns:h,rows:m}=id(i,s,o,n,a,u.stride,d.stride,l?2:1),p=c.matrix==="smpte170m"||c.matrix==="bt470bg",g=c.fullRange===!0,y=g?1:255/219,b=g?1:255/224,A=g?0:16,S=(p?1.402:1.5748)*b,T=(p?1.772:1.8556)*b,E=(p?.344136:.187324)*b,I=(p?.714136:.468124)*b,x=new Uint8ClampedArray(n*a*4),C=u.offset,k=d.offset,M=l?d.offset+1:f.offset,B=0;for(let O=0;O<a;O++){let K=C+m.first[O],ue=C+m.second[O],oe=m.chroma[O];for(let V=0;V<n;V++){let Y=h.first[V],de=h.second[V],ce=oe+h.chroma[V],ne=((r[K+Y]+r[K+de]+r[ue+Y]+r[ue+de])/4-A)*y,ge=r[k+ce]-128,ke=r[M+ce]-128;x[B]=ne+S*ke,x[B+1]=ne-E*ge-I*ke,x[B+2]=ne+T*ge,x[B+3]=255,B+=4}}return x}var yc=192e3;async function nd(r,e,t,i,s=0,o=[]){if(o.length)try{return await bc(r,e,t,i,s,o)}catch(n){console.warn("Onboard sound could not be added, keeping the original audio:",n)}return bc(r,e,t,i,s,[])}async function sd(r,e,t,i,s,o){let n=await r.getSampleRate(),a=await r.getNumberOfChannels(),c=pc(n,a,o),l=!1;for await(let u of new Zr(r).samples()){let d=u.timestamp-s,f=Math.min(u.numberOfFrames,Math.round((i-d)*n));if(d<0||f<=0){if(u.close(),d<0)continue;break}let h=new Float32Array(f*a),m=Array.from({length:a},(g,y)=>h.subarray(y*f,(y+1)*f));for(let[g,y]of m.entries())u.copyTo(y,{planeIndex:g,format:"f32-planar",frameCount:f});u.close(),c.process(m,d);let p=new he({data:h,format:"f32-planar",numberOfChannels:a,sampleRate:n,timestamp:d+t});try{await e.add(p)}finally{p.close()}l=!0}return l}async function bc(r,e,t,i,s,o){let n=new Lt({source:new Ot(e),formats:[$r,Kr]}),a;try{let c=await n.getPrimaryAudioTrack();if(!c)return null;if(await c.getCodec()!=="aac")throw new Error("Unsupported source audio codec");let l=await c.getDecoderConfig();if(o.length){let b={sampleRate:await c.getSampleRate(),numberOfChannels:await c.getNumberOfChannels(),bitrate:yc};if(!await c.canDecode()||!await Xn("aac",b))throw new Error("This browser cannot process AAC audio")}a=new Lt({source:new Ot(r),formats:[$r,Kr]});let u=await a.getPrimaryVideoTrack(),d=await u?.getCodec(),f=await u?.getDecoderConfig();if(!d||!f||!l)throw new Error("Missing track configuration");let h=new We,m=new $t({target:h,format:new St({fastStart:"in-memory"})}),p=new ei(d),g=o.length?new ri({codec:"aac",bitrate:yc}):new ti("aac");m.addVideoTrack(p,{rotation:await u.getRotation()}),m.addAudioTrack(g),await m.start();let y=!1;try{if(await Promise.all([(async()=>{for await(let b of new De(u).packets())await p.add(b,{decoderConfig:f});p.close()})(),(async()=>{if(o.length){y=await sd(c,g,t,i,s,o),g.close();return}for await(let b of new De(c).packets()){let A=b.timestamp-s;if(!(A<0)){if(A>=i)break;await g.add(b.clone({timestamp:A+t,duration:Math.min(b.duration,i-A)}),{decoderConfig:l}),y=!0}}g.close()})()]),!y)throw new Error("Source audio track is empty");return await m.finalize(),new Blob([h.buffer],{type:"video/mp4"})}catch(b){throw await m.cancel(),b}}finally{a?.dispose(),n.dispose()}}async function od(r,e,t,i){if(!gc(r.format))return null;let s=r.allocationSize();i.data?.length!==s&&(i.data=new Uint8Array(s));let o=await r.copyTo(i.data),{width:n,height:a}=r.visibleRect;return{W:e,H:t,p:wc(i.data,o,r.format,n,a,r.rotation,e,t,r.colorSpace??{})}}async function ad(r,e){let{width:t,height:i}=r,s=8e6,o="quality";if(!await Ri("avc",{width:t,height:i,bitrate:s,frameRate:e,latencyMode:o}))return null;let n=new We,a=new $t({target:n,format:new St}),c=new gr(r,{codec:"avc",bitrate:s,latencyMode:o});return a.addVideoTrack(c,{frameRate:e}),await a.start(),{addFrame:l=>c.add(l/e,1/e),async finish(){return c.close(),await a.finalize(),new Blob([n.buffer],{type:"video/mp4"})},async close(){(a.state==="started"||a.state==="finalizing")&&await a.cancel()}}}async function cd(r,e,t){let{width:i,height:s}=e,o=16e6,n="quality";if(!await Ri("avc",{width:i,height:s,bitrate:o,frameRate:t,latencyMode:n}))return null;let a=new Lt({source:new Ot(r),formats:[$r,Kr]}),c;try{let l=await a.getPrimaryVideoTrack();if(!l||!await l.canDecode())return a.dispose(),null;let u=await a.getPrimaryAudioTrack(),d=Math.max(0,await a.getFirstTimestamp(u?[l,u]:[l])),f=Math.max(d,await l.getFirstTimestamp()),h=new We;c=new $t({target:h,format:new St});let m=new gr(e,{codec:"avc",bitrate:o,latencyMode:n});return c.addVideoTrack(m,{frameRate:t}),await c.start(),{sourceStart:d,async*frames(p,{width:g=i,height:y=s,picture:b=null,canvas:A=!0}={}){function*S(){for(let B=0;B<p;B++)yield Math.max(f,d+B/t+5e-4)}let T,E,I,x=null,C=!0,k=0,M=(B,O,K)=>{T||(T=document.createElement("canvas"),T.width=O,T.height=K,E=T.getContext("2d",{alpha:!1,willReadFrequently:!A})),B.draw(E,0,0,O,K)};try{for await(let B of new Yr(l).samplesAtTimestamps(S())){if(!B){yield null;continue}try{if(B.timestamp!==x?.timestamp){if(x={timestamp:B.timestamp,canvas:null,picture:null},b&&C)try{x.picture=await od(B,b.width,b.height,I??={}),C=x.picture!==null,k=0}catch(O){++k===1&&console.warn("A frame could not be copied out, reading it from a canvas instead:",O),C=k<5}A?M(B,g,y):b&&!x.picture&&M(B,b.width,b.height),x.canvas=T??null}}finally{B.close()}yield x}}finally{T&&!A&&(T.width=T.height=0)}},addFrame:p=>m.add(p/t,1/t),async finish(){return m.close(),await c.finalize(),new Blob([h.buffer],{type:"video/mp4"})},async close(){a.dispose(),(c.state==="started"||c.state==="finalizing")&&await c.cancel()}}}catch(l){throw a.dispose(),c?.state==="started"&&await c.cancel(),l}}return Cc(ld);})();
+Mediabunny was loaded twice. This will likely cause Mediabunny not to work correctly. Check if multiple dependencies are importing different versions of Mediabunny, or if something is being bundled incorrectly.`);globalThis[hc]=!0;function td(r,e,t,i,s=.71){let o=10**(i/40),n=2*Math.PI*t/e,a=Math.cos(n),c=Math.sin(n)/(2*s),l,u,d,f,h,m;if(r==="band")[l,u,d]=[1+c*o,-2*a,1-c*o],[f,h,m]=[1+c/o,-2*a,1-c/o];else{let y=r==="low"?1:-1,b=2*Math.sqrt(o)*c,A=y*a;l=o*(o+1-(o-1)*A+b),u=y*2*o*(o-1-(o+1)*A),d=o*(o+1-(o-1)*A-b),f=o+1+(o-1)*A+b,h=y*-2*(o-1+(o+1)*A),m=o+1+(o-1)*A-b}let p=0,g=0;return y=>{let b=(l*y+p)/f;return p=u*y-h*b+g,g=d*y-m*b,b}}function rd(r,e){let t=0;for(let{start:i,end:s}of r){let o=Math.min(e-i,s-e)/.05+.5;t=Math.max(t,Math.min(1,o))}return t*t*(3-2*t)}function mc(r){let e=Math.abs(r)-.7;return e<=0?r:Math.sign(r)*(.7+.3*Math.tanh(e/.3))}var hn={bands:[{type:"low",frequency:500,decibels:-6},{type:"band",frequency:1400,decibels:7},{type:"high",frequency:6e3,decibels:-8}],closeness:1.4,limit:mc};function pc(r,e,t){let i=Array.from({length:e},()=>hn.bands.map(({type:o,frequency:n,decibels:a})=>td(o,r,n,a))),{closeness:s}=hn;return{process(o,n){for(let[a,c]of o.entries())for(let l=0;l<c.length;l++){let u=i[a].reduce((f,h)=>h(f),c[l]),d=rd(t,n+l/r);d&&(c[l]+=(mc(u*s)-c[l])*d)}}}}var mn=new Map;function id(r,e,t,i,s,o,n,a){let c=[r,e,t,i,s,o,n,a].join(),l=mn.get(c);if(l)return l;let u=t===90||t===270,d=(m,p,g,y,b)=>{let A=new Int32Array(m),S=new Int32Array(m),T=new Int32Array(m);for(let E=0;E<m;E++){let I=x=>{let C=Math.max(0,Math.min(p-1,Math.floor((E+x)/m*p)));return g?p-1-C:C};A[E]=I(.25)*y,S[E]=I(.75)*y,T[E]=(I(.5)>>1)*b}return{first:A,second:S,chroma:T}},f=u?d(i,e,t===90,o,n):d(i,r,t===180,1,a),h=u?d(s,r,t===270,1,a):d(s,e,t===180,o,n);return l={columns:f,rows:h},mn.size>8&&mn.clear(),mn.set(c,l),l}function gc(r){return r==="NV12"||r==="I420"}function wc(r,e,t,i,s,o,n,a,c={}){let l=t==="NV12",[u,d,f=d]=e,{columns:h,rows:m}=id(i,s,o,n,a,u.stride,d.stride,l?2:1),p=c.matrix==="smpte170m"||c.matrix==="bt470bg",g=c.fullRange===!0,y=g?1:255/219,b=g?1:255/224,A=g?0:16,S=(p?1.402:1.5748)*b,T=(p?1.772:1.8556)*b,E=(p?.344136:.187324)*b,I=(p?.714136:.468124)*b,x=new Uint8ClampedArray(n*a*4),C=u.offset,k=d.offset,M=l?d.offset+1:f.offset,B=0;for(let O=0;O<a;O++){let K=C+m.first[O],ue=C+m.second[O],oe=m.chroma[O];for(let V=0;V<n;V++){let Y=h.first[V],de=h.second[V],ce=oe+h.chroma[V],ne=((r[K+Y]+r[K+de]+r[ue+Y]+r[ue+de])/4-A)*y,ge=r[k+ce]-128,ke=r[M+ce]-128;x[B]=ne+S*ke,x[B+1]=ne-E*ge-I*ke,x[B+2]=ne+T*ge,x[B+3]=255,B+=4}}return x}var yc=192e3;async function nd(r,e,t,i,s=0,o=[]){if(o.length)try{return await bc(r,e,t,i,s,o)}catch(n){console.warn("Onboard sound could not be added, keeping the original audio:",n)}return bc(r,e,t,i,s,[])}async function sd(r,e,t,i,s,o){let n=await r.getSampleRate(),a=await r.getNumberOfChannels(),c=pc(n,a,o),l=!1;for await(let u of new Zr(r).samples()){let d=u.timestamp-s,f=Math.min(u.numberOfFrames,Math.round((i-d)*n));if(d<0||f<=0){if(u.close(),d<0)continue;break}let h=new Float32Array(f*a),m=Array.from({length:a},(g,y)=>h.subarray(y*f,(y+1)*f));for(let[g,y]of m.entries())u.copyTo(y,{planeIndex:g,format:"f32-planar",frameCount:f});u.close(),c.process(m,d);let p=new he({data:h,format:"f32-planar",numberOfChannels:a,sampleRate:n,timestamp:d+t});try{await e.add(p)}finally{p.close()}l=!0}return l}async function bc(r,e,t,i,s,o){let n=new Lt({source:new Ot(e),formats:[$r,Kr]}),a;try{let c=await n.getPrimaryAudioTrack();if(!c)return null;if(await c.getCodec()!=="aac")throw new Error("Unsupported source audio codec");let l=await c.getDecoderConfig();if(o.length){let b={sampleRate:await c.getSampleRate(),numberOfChannels:await c.getNumberOfChannels(),bitrate:yc};if(!await c.canDecode()||!await Xn("aac",b))throw new Error("This browser cannot process AAC audio")}a=new Lt({source:new Ot(r),formats:[$r,Kr]});let u=await a.getPrimaryVideoTrack(),d=await u?.getCodec(),f=await u?.getDecoderConfig();if(!d||!f||!l)throw new Error("Missing track configuration");let h=new We,m=new $t({target:h,format:new St({fastStart:"in-memory"})}),p=new ei(d),g=o.length?new ri({codec:"aac",bitrate:yc}):new ti("aac");m.addVideoTrack(p,{rotation:await u.getRotation()}),m.addAudioTrack(g),await m.start();let y=!1;try{if(await Promise.all([(async()=>{for await(let b of new De(u).packets())await p.add(b,{decoderConfig:f});p.close()})(),(async()=>{if(o.length){y=await sd(c,g,t,i,s,o),g.close();return}for await(let b of new De(c).packets()){let A=b.timestamp-s;if(!(A<0)){if(A>=i)break;await g.add(b.clone({timestamp:A+t,duration:Math.min(b.duration,i-A)}),{decoderConfig:l}),y=!0}}g.close()})()]),!y)throw new Error("Source audio track is empty");return await m.finalize(),new Blob([h.buffer],{type:"video/mp4"})}catch(b){throw await m.cancel(),b}}finally{a?.dispose(),n.dispose()}}async function od(r,e,t,i){if(!gc(r.format))return null;let s=r.allocationSize();i.data?.length!==s&&(i.data=new Uint8Array(s));let o=await r.copyTo(i.data),{width:n,height:a}=r.visibleRect;return{W:e,H:t,p:wc(i.data,o,r.format,n,a,r.rotation,e,t,r.colorSpace??{})}}async function ad(r,e){let{width:t,height:i}=r,s=8e6,o="quality";if(!await Ri("avc",{width:t,height:i,bitrate:s,frameRate:e,latencyMode:o}))return null;let n=new We,a=new $t({target:n,format:new St}),c=new gr(r,{codec:"avc",bitrate:s,latencyMode:o});return a.addVideoTrack(c,{frameRate:e}),await a.start(),{addFrame:l=>c.add(l/e,1/e),async finish(){return c.close(),await a.finalize(),new Blob([n.buffer],{type:"video/mp4"})},async close(){(a.state==="started"||a.state==="finalizing")&&await a.cancel()}}}async function cd(r,e,t,i=16e6){let{width:s,height:o}=e,n="quality";if(!await Ri("avc",{width:s,height:o,bitrate:i,frameRate:t,latencyMode:n}))return null;let a=new Lt({source:new Ot(r),formats:[$r,Kr]}),c;try{let l=await a.getPrimaryVideoTrack();if(!l||!await l.canDecode())return a.dispose(),null;let u=await a.getPrimaryAudioTrack(),d=Math.max(0,await a.getFirstTimestamp(u?[l,u]:[l])),f=Math.max(d,await l.getFirstTimestamp()),h=new We;c=new $t({target:h,format:new St});let m=new gr(e,{codec:"avc",bitrate:i,latencyMode:n});return c.addVideoTrack(m,{frameRate:t}),await c.start(),{sourceStart:d,async*frames(p,{width:g=s,height:y=o,picture:b=null,canvas:A=!0}={}){function*S(){for(let B=0;B<p;B++)yield Math.max(f,d+B/t+5e-4)}let T,E,I,x=null,C=!0,k=0,M=(B,O,K)=>{T||(T=document.createElement("canvas"),T.width=O,T.height=K,E=T.getContext("2d",{alpha:!1,willReadFrequently:!A})),B.draw(E,0,0,O,K)};try{for await(let B of new Yr(l).samplesAtTimestamps(S())){if(!B){yield null;continue}try{if(B.timestamp!==x?.timestamp){if(x={timestamp:B.timestamp,canvas:null,picture:null},b&&C)try{x.picture=await od(B,b.width,b.height,I??={}),C=x.picture!==null,k=0}catch(O){++k===1&&console.warn("A frame could not be copied out, reading it from a canvas instead:",O),C=k<5}A?M(B,g,y):b&&!x.picture&&M(B,b.width,b.height),x.canvas=T??null}}finally{B.close()}yield x}}finally{T&&!A&&(T.width=T.height=0)}},addFrame:p=>m.add(p/t,1/t),async finish(){return m.close(),await c.finalize(),new Blob([h.buffer],{type:"video/mp4"})},async close(){a.dispose(),(c.state==="started"||c.state==="finalizing")&&await c.cancel()}}}catch(l){throw a.dispose(),c?.state==="started"&&await c.cancel(),l}}return Cc(ld);})();
 
 const uiStrings = {
   language: ["表示言語", "Language"],
@@ -1440,6 +1443,8 @@ const uiStrings = {
   replayPlay: ["再生", "Play"],
   replayPause: ["一時停止", "Pause"],
   replayFull: ["全画面", "Full screen"],
+  replayShift: ["実写 → 3D → 実写で動画を作る", "Make a video · Original → 3D → Original"],
+  replayShiftFailed: ["実写との合成ができませんでした。MP4またはMOVの元動画と対応ブラウザが必要です。", "Could not combine the footage. Use an MP4 or MOV source and a supported browser."],
   replayMake: ["この視点で動画を作る", "Make a video of this view"],
   replayMaking: ["3D動画を作成中 {0}%", "Making the 3D video {0}%"],
   replayMade: ["3D動画ができました。", "The 3D video is ready."],
@@ -2756,6 +2761,10 @@ function createGroundProjection(corners, ratio, eye = null) {
       point.x = (inv[0] * x + inv[1] * y + inv[2]) * groundWidth / w;
       point.y = (inv[3] * x + inv[4] * y + inv[5]) * groundHeight / w;
       return point;
+    },
+    imagePlane(x, y) {
+      const u = x / groundWidth, v = y / groundHeight;
+      return [j*u + k*v + l, n*u + o*v + p, g*u + h*v + 1];
     },
     toImage(x, y) {
       const u = x / groundWidth, v = y / groundHeight;
@@ -9100,7 +9109,7 @@ function createReplayCourse(samples, projection, car, width, height, duration) {
   if (!path.length) return null;
   const cameraPoints = addReplayChassis(addReplayFollow(addReplayOnboardGaze(replayPoints)));
   const priorByTime = before && fillReplayHeadings(before) ? new Map(before.map(point => [point.t, point.heading])) : null;
-  return { points: cameraPoints, path, origin, carLength, projection, carScale: measureReplayCarScale(samples, carLength, projection),
+  return { points: cameraPoints, path, origin, carLength, projection, sourceWidth: width, sourceHeight: height, carScale: measureReplayCarScale(samples, carLength, projection),
     referenceReadings: matched?.readings ?? new Map(),
     before: priorByTime && cameraPoints.map(point => ({ ...point, heading: priorByTime.get(point.t) ?? point.heading })),
     duration: Math.max(previous.t, duration || 0),
@@ -9306,6 +9315,72 @@ function replaySteerAt(course, time) {
   return Math.max(-limit, Math.min(limit, angle)) * Math.min(1, Math.hypot(vx, vz) / .6);
 }
 
+// Keep the lens still through both dissolves. Move only after the real car is gone.
+function replayShiftAt(course, time) {
+  const start = Math.max(0, course.points[0].t), end = Math.min(course.duration, course.points.at(-1).t);
+  const progress = (time - start) / Math.max(.001, end - start);
+  const edge = Math.min(progress, 1 - progress);
+  const ease = value => {
+    const t = Math.max(0, Math.min(1, value));
+    return t * t * (3 - 2 * t);
+  };
+  return { mix: ease((edge - .09) / .065), lift: ease((edge - .17) / .16),
+    orbit: ease((progress - .27) / .46) };
+}
+
+// Recover the original ground plane in camera space. The two in-plane axes
+// include perspective depth, so floor and car use exactly the same mapping.
+function replaySourceCamera(course, width, height) {
+  const { origin, projection, carLength } = course;
+  const sx = width / (course.sourceWidth || width), sy = height / (course.sourceHeight || height);
+  const focal = groundFocalLength(width, height);
+  function local(x, z) {
+    const u = origin.x + x * carLength, v = origin.y + z * carLength;
+    const [a, b, w] = projection ? projection.imagePlane(u, v) : [u, v, 1];
+    return [a * sx - width * w / 2, height * w / 2 - b * sy, focal * w];
+  }
+  const center = local(0, 0);
+  const axis = point => point.map((value, i) => value - center[i]);
+  const x = axis(local(1, 0)), z = axis(local(0, 1));
+  const scale = Math.hypot(...x);
+  const up = [x[1]*z[2] - x[2]*z[1], x[2]*z[0] - x[0]*z[2], x[0]*z[1] - x[1]*z[0]];
+  const norm = Math.hypot(...up);
+  if (!(scale > 0 && norm > 0)) throw new Error('Invalid source camera');
+  return (across, height, along) => center.map((value, i) =>
+    (value + across*x[i] + along*z[i]) / scale + height*up[i]/norm);
+}
+
+function replayShiftCamera(course, time, width, height, shift, size) {
+  const { lift, orbit } = shift;
+  const pose = replayPoseAt(course, time);
+  // Smooth only the camera target. Leave the garage's corrected trajectory intact.
+  let x = 0, z = 0, weight = 0;
+  for (let i = -4; i <= 4; i++) {
+    const point = replayPoseAt(course, time + i / 30);
+    if (point.gap) continue;
+    const w = 5 - Math.abs(i);
+    x += point.x*w;
+    z += point.z*w;
+    weight += w;
+  }
+  x = weight ? x/weight : pose.x;
+  z = weight ? z/weight : pose.z;
+  const yaw = -Math.PI / 2 + 2 * Math.PI * orbit;
+  const pitch = 1.25 - .76 * lift;
+  const focal = groundFocalLength(width, height);
+  const distance = (4.8 - 1.9 * lift) * Math.max(.8, size) * Math.max(1, height / width);
+  const radius = distance * Math.cos(pitch);
+  const view = aimedReplayCamera(pose, x - radius * Math.cos(yaw), .12*size + distance*Math.sin(pitch),
+    z - radius*Math.sin(yaw), yaw, pitch, 0, focal);
+  if (lift === 1) return view;
+  const source = replaySourceCamera(course, width, height);
+  const camera = (a,b,c) => {
+    const target = view.camera(a,b,c);
+    return source(a,b,c).map((value, i) => value + lift*(target[i]-value));
+  };
+  return { ...view, camera };
+}
+
 // The chasing car's paint, apart from any the car ahead wears.
 const replayChaserPaint = '#3d4a57';
 
@@ -9442,10 +9517,10 @@ function aimedReplayCamera(pose, eyeX, eyeHeight, eyeZ, yaw, pitch, tilt, focal)
 // `chased` adds the second car that follows the first. Otherwise it stands where it is `parked`.
 // `flown` leaves the garage's drone out of the picture, because the view is the drone's.
 function drawDriveReplay(ctx, course, time, view, { orbit, floor, carScale = 1, car = null, smoke = null, look = null, backdrop = null,
-  exposures = [0], lights = false, chased = false, parked = null, flown = false } = {}) {
+  shift = null, exposures = [0], lights = false, chased = false, parked = null, flown = false } = {}) {
   const { width, height } = ctx.canvas;
   const near = .12, reach = 34;
-  const cameraAt = moment => replayCameraAt(course, moment, view, orbit, carScale, look, width, height);
+  const cameraAt = moment => shift ? replayShiftCamera(course, moment, width, height, shift, carScale) : replayCameraAt(course, moment, view, orbit, carScale, look, width, height);
   const { camera, pose, eyeX, eyeHeight, eyeZ, yaw, tilt, tiltCos, tiltSin, pitch, focal, rider } = cameraAt(time);
   // The car that chases: the one the view rides in, or a second car to watch from outside.
   const chaser = rider ?? (chased ? replayChaserAt(course, time, carScale) : parked ? { ...parked, at: course.points[0].t, still: true } : null);
@@ -10031,7 +10106,7 @@ function createDriveReplayViewer({ panel, canvas, onboard, drone: droneButton, o
     starting = undefined;
     previous?.cancel();
   }
-  let bodyPaint;
+  let bodyPaint, shiftBackdrop;
   const views = { drone: droneButton, onboard, orbit: orbitButton, watch: watchButton };
   const spotButtons = { broadcast: broadcastSpot, sofa: sofaSpot, walk: walkSpot };
   const seatButtons = { onboard: driverSeat, road: roadSeat, wheel: wheelSeat, rear: rearSeat, tandem: tandemSeat };
@@ -10947,8 +11022,26 @@ function createDriveReplayViewer({ panel, canvas, onboard, drone: droneButton, o
 
   return {
     get duration() { return course?.duration ?? 0; },
-    // Draws a moment of the drive, as it is shown now, onto another canvas to make a video of it.
-    // Null without a drive, or else whether the moment is seen from a camera on the car.
+    drawShiftTo(target, time, original) {
+      if (!course || !original) return null;
+      const shift = replayShiftAt(course, time);
+      const { width, height } = target.canvas;
+      if (shift.mix && !replayPoseAt(course, time).gap) {
+        drawDriveReplay(target, bodyPaint ? { ...course, paint: bodyPaint } : course, time, 'shift', {
+          shift, floor, car, smoke: shift.lift ? smoke : null, carScale: Number(carSize.value)/100,
+          backdrop: background?.p ? (shiftBackdrop ??= createReplayBackdrop(background)) : null,
+          lights: false, flown: true,
+        });
+      } else shift.mix = 0;
+      if (shift.mix < 1) {
+        target.save();
+        target.globalAlpha = 1 - shift.mix;
+        target.drawImage(original, 0, 0, width, height);
+        target.restore();
+      }
+      return { inside: false };
+    },
+    // Export the current view without altering the garage camera.
     drawTo(target, trackTime) {
       if (!course) return null;
       return { inside: draw(target, headingMode === 'before' ? { ...course, points: course.before } : course,
@@ -10972,6 +11065,7 @@ function createDriveReplayViewer({ panel, canvas, onboard, drone: droneButton, o
       readLivery = loadLivery;
       livery = undefined;
       setUiText(realColorStatus, '');
+      shiftBackdrop = undefined;
       background = sourceBackground;
       loadCourse = load;
       course = orbit = renderedAt = shots = walk = drone = standing = prompt = undefined;
@@ -11567,33 +11661,46 @@ let replayVideo = null, replayVideoSource = null, outputSourceStart = 0;
 function forgetReplayVideo() {
   replayVideo = replayVideoSource = null;
   $('replaySave').hidden = true;
-  $('replayMake').disabled = false;
+  $('replayMake').disabled = $('replayShift').disabled = false;
   setUiText($('replaySaveStatus'), '');
 }
 
 // The view, the car and the garage as they are shown now, from the start of the drive to its end, with the video's sound.
 // The motor comes close wherever the view rides in the car.
-async function makeReplayVideo() {
+async function makeReplayVideo(shift = false) {
   const make = $('replayMake'), status = $('replaySaveStatus');
   const original = activeEdit?.file ?? $('file').files[0], rate = 30, length = driveReplayViewer.duration;
   if (make.disabled || !original || !length) return;
   forgetReplayVideo();
   replayVideoSource = original;
-  make.disabled = true;
+  make.disabled = $('replayShift').disabled = true;
   outputVideo.pause();
   replayClock.pause();
   const canvas = document.createElement('canvas');
-  canvas.width = 1280;
-  canvas.height = 720;
-  let session;
+  const ratio = shift && v.videoWidth && v.videoHeight ? v.videoWidth / v.videoHeight : 16 / 9;
+  const longEdge = Math.max(ratio, 1/ratio);
+  const shortSide = Math.min(720, 2 * Math.round(640 / longEdge));
+  const longSide = Math.min(1280, 2 * Math.round(shortSide * longEdge / 2));
+  canvas.width = ratio >= 1 ? longSide : shortSide;
+  canvas.height = ratio >= 1 ? shortSide : longSide;
+  let session, iterator, source;
   try {
-    session = await DriftAudio.openCanvasExport(canvas, rate);
+    session = shift ? await DriftAudio.openFrameExport(original, canvas, rate, 8000000)
+      : await DriftAudio.openCanvasExport(canvas, rate);
     if (!session) throw new Error('This browser cannot encode the video');
     const ctx = canvas.getContext('2d'), frames = Math.max(1, Math.ceil(length * rate - .000001));
+    if (shift) iterator = session.frames(frames);
     const inside = [];
     let shownPercent = -1;
     for (let index = 0; index < frames; index++) {
-      const drawn = replayVideoSource === original && driveReplayViewer.drawTo(ctx, index / rate);
+      if (iterator) {
+        const { value, done } = await iterator.next();
+        source = value?.canvas ?? source;
+        if (done || !source) throw new Error('Missing source frame');
+      }
+      const drawn = replayVideoSource === original && (shift
+        ? driveReplayViewer.drawShiftTo(ctx, index / rate, source)
+        : driveReplayViewer.drawTo(ctx, index / rate));
       if (!drawn) throw new Error('The replay was closed');
       inside.push(drawn.inside);
       await session.addFrame(index);
@@ -11607,7 +11714,7 @@ async function makeReplayVideo() {
     let video = await session.finish(), message = 'replayMade';
     try {
       video = await DriftAudio.addOriginalAudio(
-        video, original, 0, length, outputSourceStart, replayCabinCuts(inside, rate)) ?? video;
+        video, original, 0, length, shift ? session.sourceStart : outputSourceStart, replayCabinCuts(inside, rate)) ?? video;
     } catch (error) {
       console.warn('Sound could not be added to the 3D video:', error);
       message = 'replayMadeSilent';
@@ -11617,16 +11724,19 @@ async function makeReplayVideo() {
     $('replaySave').hidden = false;
     setUiText(status, message);
   } catch (error) {
-    await session?.close().catch(() => {});
     if (replayVideoSource !== original) return;
     console.warn('The 3D video could not be made:', error);
-    setUiText(status, 'replayMakeFailed');
+    setUiText(status, shift ? 'replayShiftFailed' : 'replayMakeFailed');
   } finally {
+    await iterator?.return().catch(() => {});
+    await session?.close().catch(() => {});
+    if (source) releaseCanvas(source);
     releaseCanvas(canvas);
-    if (replayVideoSource === original) make.disabled = false;
+    if (replayVideoSource === original) make.disabled = $('replayShift').disabled = false;
   }
 }
-$('replayMake').onclick = makeReplayVideo;
+$('replayMake').onclick = () => makeReplayVideo();
+$('replayShift').onclick = () => makeReplayVideo(true);
 $('replaySave').onclick = async () => {
   if (!replayVideo) return;
   const file = new File([replayVideo], replayFilename, { type: 'video/mp4' }), data = { files: [file] };
