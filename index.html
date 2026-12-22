@@ -740,6 +740,33 @@ input[type=range] { width: 100%; height: 34px; margin: 0; accent-color: var(--in
 @media (orientation:portrait) {
   #replayStage:fullscreen .garageSetup { grid-template-columns:1fr; grid-template-rows:minmax(0,1fr) minmax(300px,45%); }
 }
+
+#replayStage .shiftEditor:not([hidden]) {
+  position:absolute; inset:0; z-index:10; display:grid;
+  grid-template-columns:minmax(0,1fr) clamp(210px,30%,300px);
+  grid-template-rows:minmax(0,1fr) auto; background:#090c10; color:#f8f8fa;
+  padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  font-size:13px; font-variant-numeric:tabular-nums;
+}
+.shiftScreen { position:relative; min-height:0; overflow:hidden; background:black; }
+#replayStage .shiftScreen canvas { display:block; width:100%; height:100%; object-fit:contain; }
+.shiftNote { position:absolute; left:50%; bottom:8px; transform:translateX(-50%); background:#101417de; padding:5px 10px; border-radius:8px; white-space:nowrap; }
+.shiftControls { grid-area:1/2/3/3; padding:10px 12px; background:#191e23; overflow:auto; overscroll-behavior:contain; }
+.shiftControls strong { color:#ffcb7c; display:block; margin:12px 0 4px; }
+.shiftRow,.shiftTransport,.shiftShot { display:flex; align-items:center; gap:8px; justify-content:space-between; }
+.shiftTransport { padding:8px 12px; }
+.shiftRow:first-child { padding-bottom:9px; border-bottom:1px solid #ffffff26; margin-bottom:9px; }
+#replayStage .shiftEditor :is(button,select) {
+  min-height:35px; min-width:0; padding:5px 10px; font-size:13px; font-weight:600;
+  color:white; background:#30363e; border:1px solid #ffffff21; border-radius:9px; white-space:nowrap;
+}
+#replayStage .shiftEditor :is(.shiftExport,button[aria-pressed=true]) { color:#211b13; background:#ffca76; }
+#replayStage .shiftEditor input { width:100%; min-width:0; margin:0; height:34px; accent-color:#ffca76; touch-action:none; }
+.shiftTransport button,.shiftTransport output { flex:none; }
+.shiftShot { margin:5px 0; }
+.shiftShot select { flex:1; }
+#replayStage .shiftShot.current button { border-color:#ffca76; color:#ffca76; }
+#replayStage .shiftControls option { color:white; background:#30363e; }
 </style>
 </head>
 <body>
@@ -1010,7 +1037,7 @@ input[type=range] { width: 100%; height: 34px; margin: 0; accent-color: var(--in
     <div class="replayCarLook"><label class="replayCarType"><span data-i18n="replayBackdrop">背景</span><select id="replayBackdrop"><option value="loft" selected data-i18n="replayGarageLoft">コンクリートのガレージ（暖色）</option><option value="mono" data-i18n="replayGarageMono">コンクリートのガレージ（黒）</option><option value="day" data-i18n="replayGarageDay">コンクリートのガレージ（朝）</option><option value="wood" data-i18n="replayGarageWood">木造のガレージ</option><option value="video" data-i18n="replayBackdropVideo">動画の色</option></select></label></div>
     <div class="row replaySaving">
       <button id="replayMake" type="button" data-i18n="replayMake">この視点で動画を作る</button>
-      <button id="replayShift" type="button" data-i18n="replayShift">実写 → 3D → 実写で動画を作る</button>
+      <button id="replayShift" type="button" data-i18n="replayShift">実写 → 3D → 実写をプレビュー</button>
       <button id="replaySave" type="button" class="primary" data-i18n="replaySave" hidden>3D動画を保存</button>
     </div>
     <p id="replaySaveStatus" class="status" role="status"></p>
@@ -1443,7 +1470,20 @@ const uiStrings = {
   replayPlay: ["再生", "Play"],
   replayPause: ["一時停止", "Pause"],
   replayFull: ["全画面", "Full screen"],
-  replayShift: ["実写 → 3D → 実写で動画を作る", "Make a video · Original → 3D → Original"],
+  replayShift: ["実写 → 3D → 実写をプレビュー", "Preview · Original → 3D → Original"],
+  shiftBack: ["戻る", "Back"],
+  shiftMake: ["動画を作る", "Export"],
+  shiftCompare: ["サイズ合わせ", "Match size"],
+  shiftMatching: ["実写と3Dを重ねて表示中", "Original + 3D overlay"],
+  shiftSmoke: ["白煙", "Smoke"],
+  shiftReset: ["サイズを戻す", "Reset size"],
+  shiftCameras: ["3Dカメラ", "3D cameras"],
+  shiftFirst: ["前半", "Early"],
+  shiftMiddle: ["中盤", "Mid"],
+  shiftLast: ["後半", "Late"],
+  shiftOrbit: ["周回", "Orbit"],
+  shiftMonitor: ["モニター放送", "Broadcast"],
+  shiftChase: ["ドローン追走", "Drone chase"],
   replayShiftFailed: ["実写との合成ができませんでした。MP4またはMOVの元動画と対応ブラウザが必要です。", "Could not combine the footage. Use an MP4 or MOV source and a supported browser."],
   replayMake: ["この視点で動画を作る", "Make a video of this view"],
   replayMaking: ["3D動画を作成中 {0}%", "Making the 3D video {0}%"],
@@ -9315,6 +9355,156 @@ function replaySteerAt(course, time) {
   return Math.max(-limit, Math.min(limit, angle)) * Math.min(1, Math.hypot(vx, vz) / .6);
 }
 
+// A local media clock decodes only the frame on screen. No encoder or frame
+// history is allocated until the user explicitly starts the export.
+function createShiftEditor({stage, node, button, viewer, close, exportMovie, sizeInput}) {
+  const root = node('section', stage, 'shiftEditor');
+  root.hidden = true;
+  const screen = node('div', root, 'shiftScreen');
+  const video = node('video', screen, '');
+  video.hidden = true;
+  video.playsInline = true;
+  video.loop = true;
+  const canvas = node('canvas', screen, '');
+  const ctx = canvas.getContext('2d', {alpha:false});
+  const note = node('span', screen, 'shiftNote');
+  const controls = node('div', root, 'shiftControls');
+  const header = node('div', controls, 'shiftRow');
+  button(header, '', 'shiftBack', () => leave(true));
+  button(header, 'shiftExport', 'shiftMake', () => {
+    const settings = options();
+    settings.compare = false;
+    leave(false);
+    exportMovie(settings);
+  });
+  const transport = node('div', root, 'shiftTransport');
+  const play = button(transport, '', 'replayPlay', toggle);
+  const seek = node('input', transport, '');
+  seek.type = 'range'; seek.min = 0; seek.step = .01;
+  seek.setAttribute('aria-label', uiText('garageTime'));
+  const clock = node('output', transport, '');
+  const sizeLine = node('div', controls, 'shiftRow');
+  const compare = button(sizeLine, '', 'shiftCompare', () => {
+    comparing = !comparing;
+    video.pause();
+    if (comparing && time() < .05) jump(viewer.shiftTime(1));
+    refresh();
+  });
+  const percent = node('output', sizeLine, '');
+  const size = node('input', controls, 'shiftSize');
+  size.type = 'range'; size.min = 50; size.max = 150; size.step = 1;
+  size.setAttribute('aria-label', uiText('replayCarSize'));
+  const row = node('div', controls, 'shiftRow');
+  const smoke = button(row, '', 'shiftSmoke', () => { smoky = !smoky; refresh(); });
+  button(row, '', 'shiftReset', () => { size.value = sizeInput.value; refresh(); });
+  node('strong', controls, '', 'shiftCameras');
+  const menus = ['shiftFirst','shiftMiddle','shiftLast'].map((key, i) => {
+    const line = node('div', controls, 'shiftShot');
+    button(line, '', key, () => inspect(i));
+    const menu = node('select', line, '');
+    menu.setAttribute('aria-label', uiText(key));
+    for (const [name, label] of [['orbit','shiftOrbit'],['monitor','shiftMonitor'],['drone','replayDrone'],['chase','shiftChase']]) {
+      node('option', menu, '', label).value = name;
+    }
+    menu.onchange = () => inspect(i);
+    return menu;
+  });
+  let source, offset, comparing, smoky, frame, last, resume;
+  const time = () => Math.max(0, Math.min(viewer.duration, video.currentTime - offset));
+  const options = () => ({ scale: Number(size.value)/100, smoke: smoky, compare: comparing,
+    cameras: menus.map(menu => menu.value) });
+
+  function refresh() {
+    if (root.hidden) return;
+    compare.setAttribute('aria-pressed', comparing);
+    smoke.setAttribute('aria-pressed', smoky);
+    percent.textContent = size.value + '%';
+    const at = time();
+    seek.value = at;
+    clock.textContent = formatTimelineTime(at);
+    const shot = comparing ? -1 : viewer.shiftShot(at);
+    menus.forEach((menu, i) => menu.parentElement.classList.toggle('current', i === shot));
+    if (video.readyState < 2 || video.seeking) return;
+    const result = viewer.drawShiftTo(ctx, at, video, options());
+    const message = result?.gap ? 'replayMissingPosition' : comparing ? 'shiftMatching' : null;
+    note.hidden = !message;
+    if (message && note.dataset.key !== message) { note.dataset.key = message; setUiText(note, message); }
+    last = at;
+  }
+  function tick() {
+    if (root.hidden || video.paused) return;
+    if (Math.abs(time() - last) >= .028) refresh();
+    frame = requestAnimationFrame(tick);
+  }
+  function jump(at) {
+    video.currentTime = offset + at;
+    refresh();
+  }
+  function inspect(i) {
+    comparing = false;
+    video.pause();
+    jump(viewer.shiftTime(i));
+  }
+  function toggle() {
+    if (!video.paused) return video.pause();
+    comparing = false;
+    refresh();
+    video.play().catch(() => { if (!root.hidden) { note.hidden=false; setUiText(note,'replayPlayFailed'); } });
+  }
+  video.onloadedmetadata = () => {
+    const factor = Math.min(1, 768 / Math.max(video.videoWidth,video.videoHeight));
+    canvas.width = Math.round(video.videoWidth*factor);
+    canvas.height = Math.round(video.videoHeight*factor);
+  };
+  video.onloadeddata = video.onseeked = refresh;
+  video.onerror = () => { if (!root.hidden) { note.hidden = false; setUiText(note,'replayShiftFailed'); } };
+  video.onplay = () => { setUiText(play,'replayPause'); cancelAnimationFrame(frame); tick(); };
+  video.onpause = () => { setUiText(play,'replayPlay'); cancelAnimationFrame(frame); refresh(); };
+  seek.oninput = () => { video.pause(); jump(Number(seek.value)); };
+  size.oninput = () => {
+    if (!comparing && viewer.shiftShot(time()) < 0) {
+      video.pause();
+      comparing = true;
+    }
+    refresh();
+  };
+  function leave(restore) {
+    if (root.hidden) return;
+    root.hidden = true;
+    cancelAnimationFrame(frame);
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+    canvas.width = canvas.height = 0;
+    close(restore && resume);
+  }
+  return {
+    dismiss: () => leave(false),
+    open(url, start, playing) {
+      if (!url || !viewer.duration) return;
+      if (url !== source) {
+        source = url;
+        size.value = sizeInput.value;
+        smoky = true;
+        menus.forEach(menu => menu.value = 'orbit');
+      }
+      offset = start;
+      resume = playing;
+      comparing = false;
+      last = -1;
+      seek.max = viewer.duration;
+      root.hidden = false;
+      note.hidden = true;
+      delete note.dataset.key;
+      video.src = url;
+      video.load();
+      refresh();
+      play.focus({preventScroll:true});
+      toggle();
+    },
+  };
+}
+
 // Keep the lens still through both dissolves. Move only after the real car is gone.
 function replayShiftAt(course, time) {
   const start = Math.max(0, course.points[0].t), end = Math.min(course.duration, course.points.at(-1).t);
@@ -9379,6 +9569,36 @@ function replayShiftCamera(course, time, width, height, shift, size) {
     return source(a,b,c).map((value, i) => value + lift*(target[i]-value));
   };
   return { ...view, camera };
+}
+
+// Only cut away while fully in 3D. The approach and return always use the
+// original calibrated camera. Divide the middle third into three equal shots.
+function replayShiftShot(course, time) {
+  const start = Math.max(0, course.points[0].t);
+  const span = Math.min(course.duration, course.points.at(-1).t) - start;
+  const progress = (time - start) / span;
+  if (!(progress >= .33 && progress <= .67)) return -1;
+  return Math.min(2, Math.floor((progress - .33) * 3 / .34));
+}
+
+function replayShiftShotTime(course, index) {
+  const start = Math.max(0, course.points[0].t);
+  const span = Math.min(course.duration, course.points.at(-1).t) - start;
+  return start + span * (.33 + (index + .5) * .34 / 3);
+}
+
+// At a dissolve the filmed and synthetic cars share one smoke pass. Drawing
+// after the blend keeps the same clouds alive even on a completely real frame.
+function paintShiftSmoke(ctx, course, car, puffs, time, scale) {
+  const { width, height } = ctx.canvas;
+  const camera = replaySourceCamera(course, width, height);
+  const visible = replaySmokeAt(puffs, time, camera, scale);
+  if (!visible.length) return;
+  const pose = replayPoseAt(course, time);
+  car.paint(ctx, ([x,y,z]) => camera(pose.x + x*scale, y*scale, pose.z + z*scale), {
+    hidden: true, heading: pose.heading, smoke: visible, light: [1,1,1], lit: false,
+    focal: groundFocalLength(width, height), near: .12, reach: 34,
+  });
 }
 
 // The chasing car's paint, apart from any the car ahead wears.
@@ -10106,7 +10326,7 @@ function createDriveReplayViewer({ panel, canvas, onboard, drone: droneButton, o
     starting = undefined;
     previous?.cancel();
   }
-  let bodyPaint, shiftBackdrop;
+  let bodyPaint, shiftBackdrop, shiftSmoke;
   const views = { drone: droneButton, onboard, orbit: orbitButton, watch: watchButton };
   const spotButtons = { broadcast: broadcastSpot, sofa: sofaSpot, walk: walkSpot };
   const seatButtons = { onboard: driverSeat, road: roadSeat, wheel: wheelSeat, rear: rearSeat, tandem: tandemSeat };
@@ -11022,24 +11242,56 @@ function createDriveReplayViewer({ panel, canvas, onboard, drone: droneButton, o
 
   return {
     get duration() { return course?.duration ?? 0; },
-    drawShiftTo(target, time, original) {
+    shiftTime(index) { return replayShiftShotTime(course, index); },
+    shiftShot(time) { return replayShiftShot(course, time); },
+    drawShiftTo(target, time, original, options = {}) {
       if (!course || !original) return null;
-      const shift = replayShiftAt(course, time);
       const { width, height } = target.canvas;
-      if (shift.mix && !replayPoseAt(course, time).gap) {
-        drawDriveReplay(target, bodyPaint ? { ...course, paint: bodyPaint } : course, time, 'shift', {
-          shift, floor, car, smoke: shift.lift ? smoke : null, carScale: Number(carSize.value)/100,
-          backdrop: background?.p ? (shiftBackdrop ??= createReplayBackdrop(background)) : null,
-          lights: false, flown: true,
-        });
-      } else shift.mix = 0;
+      const shift = replayShiftAt(course, time);
+      const pose = replayPoseAt(course, time);
+      const scale = options.scale ?? Number(carSize.value) / 100;
+      const puffs = options.compare || options.smoke === false ? null :
+        (shiftSmoke ??= smoke && !smokeSettings?.dust ? smoke : createReplaySmoke(course, {
+          amount: smokeSettings?.amount || 1, startAngle: smokeSettings?.startAngle ?? 14, dust: false,
+        }));
+      if (options.compare) Object.assign(shift, { mix: .5, lift: 0, orbit: 0 });
+      if (pose.gap) shift.mix = 0;
+      if (shift.mix) {
+        const shot = options.cameras?.[replayShiftShot(course, time)];
+        let placed;
+        if (!options.compare && shot === 'monitor') {
+          placed = replayBroadcastAt(course, shots ??= planReplayShots(course), time, roomNow());
+        } else if (!options.compare && (shot === 'drone' || shot === 'chase')) {
+          placed = replayDroneAt(course, time, roomNow(), {
+            yaw: -.85, pitch: 1.06, distance: 5.4, chase: shot === 'chase' ? 1 : 0,
+          });
+        }
+        drawDriveReplay(target, bodyPaint ? { ...course, paint: bodyPaint } : course, time,
+          placed ? placed.view ?? 'placed' : 'shift', {
+            shift: placed ? null : shift, orbit: placed, floor, car, carScale: scale,
+            smoke: shift.mix === 1 ? puffs : null, lights: false, flown: true,
+            backdrop: placed ? backdrop : background?.p ? (shiftBackdrop ??= createReplayBackdrop(background)) : null,
+          });
+      }
       if (shift.mix < 1) {
         target.save();
         target.globalAlpha = 1 - shift.mix;
         target.drawImage(original, 0, 0, width, height);
         target.restore();
+        if (car && puffs) paintShiftSmoke(target, course, car, puffs, time, scale);
       }
-      return { inside: false };
+      // Crop the already-composited image so both outlines magnify identically.
+      if (options.compare && !pose.gap) {
+        const camera = replaySourceCamera(course, width, height);
+        const [x,y,z] = camera(pose.x, 0, pose.z);
+        const focal = groundFocalLength(width, height);
+        const zoom = Math.min(3, Math.max(1, .52 * Math.min(width,height) * z / focal));
+        const w = width/zoom, h = height/zoom;
+        const left = Math.max(0, Math.min(width-w, (width-w)/2 + x*focal/z));
+        const top = Math.max(0, Math.min(height-h, (height-h)/2 - y*focal/z));
+        if (zoom > 1) target.drawImage(target.canvas, left, top, w, h, 0, 0, width, height);
+      }
+      return { inside: false, gap: pose.gap };
     },
     // Export the current view without altering the garage camera.
     drawTo(target, trackTime) {
@@ -11065,7 +11317,7 @@ function createDriveReplayViewer({ panel, canvas, onboard, drone: droneButton, o
       readLivery = loadLivery;
       livery = undefined;
       setUiText(realColorStatus, '');
-      shiftBackdrop = undefined;
+      shiftBackdrop = shiftSmoke = undefined;
       background = sourceBackground;
       loadCourse = load;
       course = orbit = renderedAt = shots = walk = drone = standing = prompt = undefined;
@@ -11129,7 +11381,7 @@ function createReplayFullscreen({ stage, button, viewer, page = window, sheet = 
 
   function guardGesture(event) {
     // Keep tray scrolling and slight finger movement on buttons native.
-    if (event.touches.length === 1 && event.target.closest?.('.garageTray, .gFloat, .garageSetup')) return;
+    if (event.touches.length === 1 && event.target.closest?.('.garageTray, .gFloat, .garageSetup, .shiftEditor')) return;
     if (event.cancelable) event.preventDefault();
   }
 
@@ -11699,7 +11951,7 @@ async function makeReplayVideo(shift = false) {
         if (done || !source) throw new Error('Missing source frame');
       }
       const drawn = replayVideoSource === original && (shift
-        ? driveReplayViewer.drawShiftTo(ctx, index / rate, source)
+        ? driveReplayViewer.drawShiftTo(ctx, index / rate, source, shift)
         : driveReplayViewer.drawTo(ctx, index / rate));
       if (!drawn) throw new Error('The replay was closed');
       inside.push(drawn.inside);
@@ -11736,7 +11988,7 @@ async function makeReplayVideo(shift = false) {
   }
 }
 $('replayMake').onclick = () => makeReplayVideo();
-$('replayShift').onclick = () => makeReplayVideo(true);
+
 $('replaySave').onclick = async () => {
   if (!replayVideo) return;
   const file = new File([replayVideo], replayFilename, { type: 'video/mp4' }), data = { files: [file] };
@@ -13038,6 +13290,7 @@ function applyEditEffects(effects) {
 }
 $('png').onclick=()=>{let c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;let z=c.getContext('2d');z.drawImage(v,0,0);paintAfterimages(z,v.currentTime);download(new Promise(r=>c.toBlob(r,'image/png')),'drift-afterimage.png')};
 function resetOutput() {
+  $('driveReplay').dismissShift?.();
   driveReplayViewer.setCourse(null);
   replayClock.pause();
   replayClock.removeAttribute('src');
@@ -14739,6 +14992,23 @@ function mountGarage(){
   };
   node('strong',pages.save,'','garageSave');
   pages.save.append(panel.querySelector('.replaySaving'),$('replaySaveStatus'));
+  const editor = createShiftEditor({
+    stage, node, button, viewer: driveReplayViewer, sizeInput: $('replayCarSize'),
+    close(resume) {
+      if (!panel.open) return;
+      show('save');
+      $('replayShift').focus({ preventScroll:true });
+      if (resume) replayClock.play().catch(() => {});
+    },
+    exportMovie: settings => makeReplayVideo(settings),
+  });
+  $('replayShift').onclick = () => {
+    const playing = !replayClock.paused;
+    replayClock.pause();
+    show(null);
+    editor.open(replayClockUrl, outputSourceStart, playing);
+  };
+  panel.dismissShift = editor.dismiss;
   node('strong',pages.time,'','garageTime');
   pages.time.append(panel.querySelector('.driveReplayTransport'));
   for(const rate of [.25,.5,1,2]){
@@ -14788,7 +15058,7 @@ function mountGarage(){
   summary.onclick=e=>{e.preventDefault();if(panel.open)panel.exitGarage();else enter()};
   new MutationObserver(()=>{if(panel.open&&!garageScreen.open)panel.open=false}).observe(stage,{attributes:true,attributeFilter:['class']});
   stage.addEventListener('pointerdown',e=>{tip.hidden=true;if(active&&!tray.contains(e.target)){show(null);e.stopPropagation()}},true);
-  panel.addEventListener('toggle',()=>{if(!panel.open){cancelSetup();if(garageScreen.open)garageScreen.leave()}});
+  panel.addEventListener('toggle',()=>{if(!panel.open){editor.dismiss();cancelSetup();if(garageScreen.open)garageScreen.leave()}});
 }
 if(typeof MutationObserver==="function") mountGarage();
 })();
