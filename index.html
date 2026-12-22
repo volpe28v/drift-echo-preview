@@ -1491,7 +1491,7 @@ const uiStrings = {
   replayFull: ["全画面", "Full screen"],
   shift: ["実写 → 3D → 実写", "Original → 3D → Original"],
   shiftPreview: ["3Dプレビューを開く", "Open 3D preview"],
-  shiftHint: ["走行を解析した後、車体サイズ・白煙・カメラをプレビューで調整できます。", "After tracking, preview the drive and adjust car size, smoke and camera cuts."],
+  shiftHint: ["動画から車の色とサイズを読み取り、モニター視点で再現します。プレビューで調整できます。", "Match car color and size from the video and use monitor cameras. Fine-tune in preview."],
   replayShift: ["実写 → 3D → 実写をプレビュー", "Preview · Original → 3D → Original"],
   shiftBack: ["戻る", "Back"],
   shiftMake: ["動画を作る", "Export"],
@@ -9422,7 +9422,7 @@ function createShiftEditor({stage, node, button, viewer, close, exportMovie, siz
   size.setAttribute('aria-label', uiText('replayCarSize'));
   const row = node('div', controls, 'shiftRow');
   const smoke = button(row, '', 'shiftSmoke', () => { smoky = !smoky; refresh(); });
-  button(row, '', 'shiftReset', () => { size.value = sizeInput.value; refresh(); });
+  button(row, '', 'shiftReset', () => { size.value = autoScale ? Math.round(autoScale * 100) : sizeInput.value; refresh(); });
   node('strong', controls, '', 'shiftCameras');
   const menus = ['shiftFirst','shiftMiddle','shiftLast'].map((key, i) => {
     const line = node('div', controls, 'shiftShot');
@@ -9440,9 +9440,9 @@ function createShiftEditor({stage, node, button, viewer, close, exportMovie, siz
     menu.onchange = () => inspect(i);
     return menu;
   });
-  let source, offset, comparing, smoky, frame, last, resume;
+  let source, autoScale, offset, comparing, smoky, frame, last, resume;
   const time = () => Math.max(0, Math.min(viewer.duration, video.currentTime - offset));
-  const options = () => ({ scale: Number(size.value)/100, smoke: smoky, compare: comparing,
+  const options = () => ({ autoScale, scale: Number(size.value)/100, smoke: smoky, compare: comparing,
     cameras: menus.map(menu => menu.value) });
 
   function refresh() {
@@ -9515,6 +9515,7 @@ function createShiftEditor({stage, node, button, viewer, close, exportMovie, siz
       if (!url || !viewer.duration) return;
       if (url !== source) {
         source = url;
+        autoScale = initial?.autoScale;
         size.value = initial ? Math.round(initial.scale * 100) : sizeInput.value;
         smoky = initial?.smoke ?? true;
         menus.forEach((menu, i) => menu.value = initial?.cameras[i] ?? 'orbit');
@@ -9638,6 +9639,48 @@ function paintShiftSmoke(ctx, course, car, puffs, time, scale) {
     hidden: true, heading: pose.heading, smoke: visible, light: [1,1,1], lit: false,
     focal: groundFocalLength(width, height), near: .12, reach: 34,
   });
+}
+
+// Fit the model in the original lens at the selected frame. Measure along
+// the cutout's long axis so a diagonal car doesn't grow with its bounding box.
+function fitShiftScale(course, selection, model) {
+  const seen = selection.detectedRectangle;
+  const fallback = course.carScale ?? 1;
+  if (!seen?.usable || !(seen.length > 0)) return fallback;
+  const pose = replayPoseAt(course, selection.time);
+  if (pose.gap) return fallback;
+  const { sourceWidth: w, sourceHeight: h } = course;
+  const camera = replaySourceCamera(course, w, h), focal = groundFocalLength(w, h);
+  const cos = Math.cos(pose.heading), sin = Math.sin(pose.heading);
+  const ax = Math.cos(seen.heading), ay = Math.sin(seen.heading);
+  const breadth = Math.max(.92, Math.min(1.1, course.breadth / .43));
+  // The initial cutout can include floor markings. Bound its extent by
+  // the projected corners of the fitted 3D box when available.
+  const box = selection.groundRectangle;
+  let length = seen.length;
+  if (box?.usable && box.frame?.length) {
+    const ends = box.frame.map(p => p.x*ax + p.y*ay);
+    length = Math.min(length, Math.max(...ends) - Math.min(...ends));
+  }
+  const mesh = readLiveryMesh(model);
+  let scale = 1;
+  // A second pass accounts for the changing depth of the nearest surfaces.
+  for (let pass = 0; pass < 2; pass++) {
+    let min = Infinity, max = -Infinity;
+    for (const face of mesh) {
+      for (const [along, up, across] of face.corners) {
+        const [x,y,z] = camera(pose.x + scale * (along*cos - across*breadth*sin),
+          scale*up, pose.z + scale * (along*sin + across*breadth*cos));
+        if (!(z > 0)) return fallback;
+        const pixel = focal * (x*ax - y*ay) / z;
+        min = Math.min(min, pixel);
+        max = Math.max(max, pixel);
+      }
+    }
+    scale *= length / (max - min);
+    if (!(scale >= .5 && scale <= 1.5)) return fallback;
+  }
+  return Math.round(scale * 100) / 100;
 }
 
 // The chasing car's paint, apart from any the car ahead wears.
@@ -11285,13 +11328,16 @@ function createDriveReplayViewer({ panel, canvas, onboard, drone: droneButton, o
 
   return {
     get duration() { return course?.duration ?? 0; },
-    async prepareShift() {
+    async prepareShift(selection) {
       course = loadCourse();
       if (!course) return false;
       prepareModels();
-      if (!sizeChosen) setCarSize(null);
-      await applyLivery();
-      return Boolean(car);
+      if (!car || !course.duration) return false;
+      // The direct effect has its own defaults. Leave garage paint and size untouched.
+      const model = carModel();
+      const scale = fitShiftScale(course, selection, model);
+      car.setLivery(await readLivery(model));
+      return { scale, cameras: ['monitor', 'monitor', 'monitor'] };
     },
     shiftTime(index) { return replayShiftShotTime(course, index); },
     shiftShot(time) { return replayShiftShot(course, time); },
@@ -12795,11 +12841,11 @@ $('restoreEdit').onclick = async () => {
     setGroundAngle(tilt.degrees, tilt.estimated);
     groundAngleSet = tilt.confirmed;
     reusePreviousBackground(edit);
-    applyEditEffects(effects);
     workspacePhase = 'ready';
     confirmCar(selection.box, selection.heading, selection.shape.length, selection.shape,
       sprite, selection.cropOrigin, selection.mask);
     selectedCar.time = selection.time;
+    applyEditEffects(effects);
     updateSourceTime();
     state('settingsRestored');
     $('analyze').focus({ preventScroll: true });
@@ -12877,6 +12923,7 @@ function captureSelectionImage(frame, car) {
 function confirmCar(box, heading, length, shape, sprite, cropOrigin, mask, frame) {
   releaseSelectedCar(selectedCar);
   cachedDriveAnalysis = null;
+  directShiftSettings = null;
   selectedCar = {
     box: { ...box }, heading, sprite, mask, cropOrigin, time: v.currentTime,
     detectedRectangle: fitCarRectangle(sprite, mask, length), groundWorkspace: {},
@@ -13331,7 +13378,7 @@ function readEditEffects() {
 const defaultEditEffects = readEditEffects();
 
 function applyEditEffects(effects) {
-  directShiftSettings = effects.shift ?? null;
+  directShiftSettings = effects.shift?.autoScale ? effects.shift : null;
   smokeColor.value = effects.smokeColor;
   updateSmokeAmount();
   for (const id of editEffectSliders) {
@@ -14795,8 +14842,10 @@ async function makeShiftEffect(file) {
   const url = URL.createObjectURL(file);
   try {
     configureReplay(true);
-    if (!await driveReplayViewer.prepareShift()) throw new Error('3D renderer unavailable');
-    const settings = await $('driveReplay').editShift(url, outputSourceStart);
+    showWorkProgress('replayReadingColor');
+    const defaults = await driveReplayViewer.prepareShift(selectedCar);
+    if (!defaults) throw new Error('3D renderer unavailable');
+    const settings = await $('driveReplay').editShift(url, outputSourceStart, defaults);
     if (!settings) {
       setUiText($('progress'), '');
       return;
@@ -15125,11 +15174,15 @@ function mountGarage(){
   });
   dialog.oncancel = event => { event.preventDefault(); directEditor.dismiss(); };
   dialog.onclose = () => { finishDirect?.(null); finishDirect = null; };
-  panel.editShift = (url, start) => new Promise((resolve, reject) => {
+  panel.editShift = (url, start, defaults) => new Promise((resolve, reject) => {
     finishDirect = resolve;
     try {
       dialog.showModal();
-      directEditor.open(url, start, false, directShiftSettings);
+      const initial = directShiftSettings ?? defaults;
+      directEditor.open(url, start, false, {
+        ...initial, autoScale: defaults.scale,
+        scale: initial.scale === initial.autoScale ? defaults.scale : initial.scale,
+      });
     } catch (error) {
       dialog.close();
       reject(error);
