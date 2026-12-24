@@ -412,26 +412,6 @@ input[type=range] { width: 100%; height: 34px; margin: 0; accent-color: var(--in
   .analysisProgress progress::-webkit-progress-value { transition: none; }
   .analysisProgress progress::-moz-progress-bar { transition: none; }
 }
-.drawingEffect {
-  margin-top: 8px;
-  font-size: 12px;
-}
-.drawingEffectButtons {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 4px;
-  margin-top: 4px;
-}
-.drawingEffectButtons button {
-  min-height: 44px;
-  padding: 4px 2px;
-  font-size: 13px;
-}
-.drawingEffectButtons button[aria-pressed="true"] {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--sheet);
-}
 .sourceSeek {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -1051,15 +1031,6 @@ body:has(#driveReplay[open]), body:has(.garageLoading:not([hidden])) {
     <li id="workStagePrepare" data-i18n="prepare">準備</li>
     <li id="workStageDraw" data-i18n="render">描画</li>
   </ol>
-  <div id="drawingEffect" class="drawingEffect" hidden>
-    <div id="drawingEffectLabel" data-i18n="liveEffects">描画中も演出を変えられます</div>
-    <div class="drawingEffectButtons" role="group" aria-labelledby="drawingEffectLabel">
-      <button id="autoQuickEffect" type="button" aria-pressed="true" aria-controls="autoSettings" data-i18n="smoke">煙</button>
-      <button id="trailQuickEffect" type="button" aria-pressed="false" aria-controls="trailSettings" data-i18n="trail">残像</button>
-      <button id="strobeQuickEffect" type="button" aria-pressed="false" aria-controls="strobeSettings" data-i18n="strobe">ストロボ</button>
-      <button id="chaseQuickEffect" type="button" aria-pressed="false" aria-controls="chaseSettings" data-i18n="chase">追走</button>
-    </div>
-  </div>
 </div>
 <div id="sourceSeek" class="sourceSeek" hidden>
   <label for="sourceTime" data-i18n="selectFrame">車体を選ぶ位置</label>
@@ -1620,7 +1591,6 @@ const uiStrings = {
   stepTap: ["車体をタップ", "Tap the car"],
   prepare: ["準備", "Prepare"],
   render: ["描画", "Render"],
-  liveEffects: ["描画中も演出を変えられます", "You can switch effects while rendering"],
   smoke: ["煙", "Smoke"],
   trail: ["残像", "Trail"],
   strobe: ["ストロボ", "Strobe"],
@@ -1877,6 +1847,7 @@ const uiStrings = {
   reselectCar: ["このコマの車体をタップすると、選び直せます。", "Tap the car in this frame to select it again."],
   autoDegrees: ["{0}°（自動）", "{0}° (auto)"],
   autoTilt: ["{0}（自動）", "{0} (auto)"],
+  tiltReading: ["走りから傾きを確認しています…", "Finding the tilt from the drive…"],
   tiltFromCar: ["車の大きさから見ると {0} が合いそうです。この傾きにする", "The car's size points to {0}. Use this tilt"],
   degreeText: ["{0}度", "{0} degrees"],
   autoTiltText: ["{0}、自動推定", "{0}, estimated automatically"],
@@ -3724,6 +3695,63 @@ function fitTiltToCar(ends, width, height, least = 90) {
   return best;
 }
 
+// What stands out from the background of a small picture, each thing as how its pixels are spread in that picture:
+// their number, their middle and their variances. `edge` marks one that runs out of the picture, whose spread is cut.
+function findMovingThings({ W, H, p }, { p: still, noise }, least = 12) {
+  const marks = new Uint8Array(W * H), queue = new Int32Array(W * H), things = [];
+  for (let i = 0, k = 0; i < marks.length; i++, k += 4) {
+    const apart = Math.abs(p[k] - still[k]) + Math.abs(p[k + 1] - still[k + 1]) + Math.abs(p[k + 2] - still[k + 2]);
+    if (apart > Math.max(54, noise[i] * 4)) marks[i] = 1;
+  }
+  for (let from = 0; from < marks.length; from++) {
+    if (marks[from] !== 1) continue;
+    let head = 0, tail = 0, sumX = 0, sumY = 0, xx = 0, yy = 0, xy = 0, edge = false;
+    queue[tail++] = from;
+    marks[from] = 2;
+    while (head < tail) {
+      const i = queue[head++], x = i % W, y = (i - x) / W;
+      sumX += x; sumY += y; xx += x * x; yy += y * y; xy += x * y;
+      if (x === 0 || y === 0 || x === W - 1 || y === H - 1) edge = true;
+      if (x > 0 && marks[i - 1] === 1) { marks[i - 1] = 2; queue[tail++] = i - 1; }
+      if (x < W - 1 && marks[i + 1] === 1) { marks[i + 1] = 2; queue[tail++] = i + 1; }
+      if (y > 0 && marks[i - W] === 1) { marks[i - W] = 2; queue[tail++] = i - W; }
+      if (y < H - 1 && marks[i + W] === 1) { marks[i + W] = 2; queue[tail++] = i + W; }
+    }
+    if (tail < least) continue;
+    const middleX = sumX / tail, middleY = sumY / tail;
+    things.push({ count: tail, edge, x: middleX + .5, y: middleY + .5, vx: xx / tail - middleX ** 2 + 1 / 12,
+      vy: yy / tail - middleY ** 2 + 1 / 12, vxy: xy / tail - middleX * middleY });
+  }
+  return things;
+}
+
+// The chosen car through small pictures of the whole drive, as carSpreadsInPicture takes it, in the video's own pixels.
+// It is followed both ways from the picture it was chosen in, `at` in that picture: the thing nearest there, and from
+// then on the largest thing within reach of where the car last was, so that a hand or another car elsewhere is left
+// alone. Null for a picture the car was not found in, or ran out of.
+function followMovingCar(pictures, background, start, at, scale) {
+  const { W, H } = pictures[0], reach = Math.max(W, H) * .25, most = W * H * .15;
+  const seen = pictures.map(() => null);
+  for (const way of [1, -1]) {
+    let last = at;
+    for (let i = way > 0 ? start : start - 1; i >= 0 && i < pictures.length; i += way) {
+      let found = null;
+      for (const thing of findMovingThings(pictures[i], background)) {
+        const away = Math.hypot(thing.x - last.x, thing.y - last.y);
+        if (thing.count > most || away > reach) continue;
+        if (!found || (i === start ? away < found.away : thing.count > found.thing.count)) found = { thing, away };
+      }
+      if (!found) continue;
+      last = found.thing;
+      if (!found.thing.edge) {
+        const { x, y, vx, vy, vxy } = found.thing;
+        seen[i] = { x: x / scale, y: y / scale, vx: vx / scale ** 2, vy: vy / scale ** 2, vxy: vxy / scale ** 2 };
+      }
+    }
+  }
+  return seen;
+}
+
 // Whether the tilt found from the car is worth taking in place of the one in use: clearly more even, and far enough off
 // that the drive would be read differently. A car read too roughly stays uneven under every tilt, and the least uneven
 // of them says nothing about the floor.
@@ -3876,6 +3904,32 @@ function squareFloorLines(lines, W, H, degrees, direction, within = .052, alone 
       askew: Math.min(turn, Math.PI / 2 - turn) };
   }
   return best;
+}
+
+// The tilt near a given one under which the most of the lines are square, or null where under none of them half are.
+// A room full of furniture has too many other lines for its floor's to be told from them by themselves, and the car's
+// size tells the tilt only to within some degrees: 58 to 60 on a mat that is square at 64, where the car then slipped
+// out of its box in the far corner. The car says where to look, and the lines there say where exactly.
+function squareLinesNear(lines, W, H, degrees, direction) {
+  let best = null;
+  for (let tilt = Math.max(1, degrees - 8); tilt <= Math.min(72, degrees + 8); tilt++) {
+    for (let way = direction - 20; way <= direction + 20; way += 2) {
+      const found = squareFloorLines(lines, W, H, tilt, way, .09);
+      if (!found) continue;
+      const rank = found.score - found.miss * 2 - found.askew * .15;
+      if (!best || rank > best.rank) best = { ...found, rank, degrees: tilt, direction: ((way + 180) % 360 + 360) % 360 - 180 };
+    }
+  }
+  return best && best.score >= .5 && best.square.length >= 8 ? best : null;
+}
+
+function estimateLineTiltNear(frame, degrees, direction = 0) {
+  const { W, H, scale } = frame;
+  const best = squareLinesNear(findFloorLines(frame), W, H, degrees, direction);
+  return best && {
+    angle: best.degrees, direction: best.direction, exact: true,
+    marker: { segments: best.square.map(line => [{ x: line.x0 / scale, y: line.y0 / scale }, { x: line.x1 / scale, y: line.y1 / scale }]) },
+  };
 }
 
 // The tilt under which the picture's lines are square, with the lines it went by to show, or null where too few of
@@ -9975,6 +10029,50 @@ function measureReplayCarScale(samples, carLength, projection) {
   return Math.max(.5, Math.min(1.5, Math.round(lengths[Math.floor(lengths.length / 2)] * 20) / 20));
 }
 
+// The size at which the 3D car is as long in the picture as the car in the footage, over the whole drive: what a
+// person finds by laying one over the other. The length of a box fitted on the floor is not that size. It came out
+// at 65 to 90 percent where 80 to 135 looked right, and this within 7 of the right one on three drives of five, and
+// 20 to 25 short on the two with the steepest tilt. Null where the car's outline in the picture was not read.
+function fitReplayCarScale(course, samples) {
+  const seen = samples.filter(sample => sample.outline?.aspectRatio >= 1.25 && sample.outline.length > 0);
+  if (seen.length < 15 || !course.projection?.imagePlane) return null;
+  const { sourceWidth: width, sourceHeight: height } = course;
+  const camera = replaySourceCamera(course, width, height), focal = groundFocalLength(width, height);
+  const breadth = Math.max(.92, Math.min(1.1, course.breadth / .43));
+  const known = new Set(), corners = [];
+  for (const face of readLiveryMesh(replayCarModel)) {
+    for (const corner of face.corners) {
+      const name = corner.join();
+      if (!known.has(name)) { known.add(name); corners.push(corner); }
+    }
+  }
+  const sizes = [], every = Math.max(1, Math.floor(seen.length / 160));
+  for (let i = 0; i < seen.length; i += every) {
+    const { t, outline } = seen[i], pose = replayPoseAt(course, t);
+    if (pose.gap || !Number.isFinite(pose.heading)) continue;
+    const cos = Math.cos(pose.heading), sin = Math.sin(pose.heading);
+    const alongX = Math.cos(outline.axis * replayRadians), alongY = Math.sin(outline.axis * replayRadians);
+    let size = 1;
+    // Twice more, since a car of another size has its nearest and farthest points at other depths.
+    for (let pass = 0; pass < 3 && size > 0; pass++) {
+      let min = Infinity, max = -Infinity;
+      for (const [along, up, across] of corners) {
+        const [x, y, z] = camera(pose.x + size * (along * cos - across * breadth * sin), size * up,
+          pose.z + size * (along * sin + across * breadth * cos));
+        if (!(z > 0)) { min = NaN; break; }
+        const pixel = focal * (x * alongX - y * alongY) / z;
+        min = Math.min(min, pixel);
+        max = Math.max(max, pixel);
+      }
+      size *= outline.length / (max - min);
+    }
+    if (size > 0 && Number.isFinite(size)) sizes.push(size);
+  }
+  if (sizes.length < 15) return null;
+  sizes.sort((a, b) => a - b);
+  return Math.max(.5, Math.min(1.5, Math.round(sizes[sizes.length >> 1] * 20) / 20));
+}
+
 function createReplayCourse(samples, projection, car, width, height, duration) {
   const { box, shape, heading } = car;
   const x = box.x + box.w / 2, y = box.y + box.h / 2;
@@ -10045,12 +10143,14 @@ function createReplayCourse(samples, projection, car, width, height, duration) {
   if (!path.length) return null;
   const cameraPoints = addReplayChassis(addReplayFollow(addReplayOnboardGaze(replayPoints)));
   const priorByTime = before && fillReplayHeadings(before) ? new Map(before.map(point => [point.t, point.heading])) : null;
-  return { points: cameraPoints, path, origin, carLength, projection, sourceWidth: width, sourceHeight: height, carScale: measureReplayCarScale(samples, carLength, projection),
+  const course = { points: cameraPoints, path, origin, carLength, projection, sourceWidth: width, sourceHeight: height,
     referenceReadings: matched?.readings ?? new Map(),
     before: priorByTime && cameraPoints.map(point => ({ ...point, heading: priorByTime.get(point.t) ?? point.heading })),
     duration: Math.max(previous.t, duration || 0),
     paint: replayPaintPalette(car.sprite?.canvas),
     breadth: Math.max(.29, Math.min(.68, shape.breadth / shape.length || .46)) };
+  course.carScale = fitReplayCarScale(course, samples) ?? measureReplayCarScale(samples, carLength, projection);
+  return course;
 }
 
 // The curve through a run of values that stays close to them while bending as little as it can: over a time much
@@ -14122,8 +14222,6 @@ async function makeReplayVideo(shift = false, previewCanvas = null, progress = n
     await appendIntro(canvas, intro, animate);
     const driveStart = written / rate;
     if (filmed) iterator = session.frames(frames);
-    // Only the main editor displays the encoder canvas. Keep garage exports unpaced.
-    const pacePreview = previewCanvas && !fastDrawing && createFramePacer(rate, { catchUp: false });
     const inside = [];
     let shownPercent = -1;
     for (let index = 0; index < frames; index++) {
@@ -14132,7 +14230,6 @@ async function makeReplayVideo(shift = false, previewCanvas = null, progress = n
         source = value?.canvas ?? source;
         if (done || !source) throw new Error('Missing source frame');
       }
-      if (pacePreview) await pacePreview();
       const drawn = replayVideoSource === original && (shift
         ? driveReplayViewer.drawShiftTo(ctx, index / rate, source ?? null, shift)
         : driveReplayViewer.drawTo(ctx, index / rate));
@@ -14157,7 +14254,6 @@ async function makeReplayVideo(shift = false, previewCanvas = null, progress = n
         shownPercent = percent;
         if (previewCanvas) {
           showWorkProgress('drawingEffects', percent, 'draw', 0, 100, index / rate);
-          $('drawingEffect').hidden = true;
         } else setUiText(status, 'replayMaking', percent);
         await new Promise(resolve => setTimeout(resolve, 0));
       }
@@ -14936,7 +15032,8 @@ function ready() {
   setUiText($('analyzeLabel'), $('visualMode').value === 'shift' ? 'shiftMake' : outputUrl ? 'remake' : 'create');
   $('uiLanguage').disabled = isExporting();
   if (!isExporting()) $('onboardCuts').disabled = $('onboardWipe').disabled = false;
-  $('groundAnglePrompt').hidden = $('analyze').disabled || groundAngleSet;
+  setUiText($('groundAnglePrompt'), tiltReading ? 'tiltReading' : 'tiltHint');
+  $('groundAnglePrompt').hidden = !tiltReading && ($('analyze').disabled || groundAngleSet);
   showCarTiltAdvice();
   $('adjustOutput').hidden = !outputUrl;
   $('webm').disabled = !outputUrl || isExporting() || sharingOutputUrl === outputUrl;
@@ -15122,6 +15219,69 @@ function confirmCar(box, heading, length, shape, sprite, cropOrigin, mask, frame
   roi = selectedCar.box;
   showCarSelection();
   draw();
+  readTiltFromMotion(selectedCar);
+}
+
+// The tilt the chosen car points to, from a quick look through the whole drive: small pictures, a few a second, and in
+// each the thing that moves where the car was. It takes a second or so where reading the drive in full takes many, so
+// the tilt is there while the car is still being looked at, not only once a video is made. A floor with nothing
+// straight on it, like a course mat of curves, has no other way to a tilt before that.
+let tiltReading = null;
+// The tilt that the floor's lines settled near the car's, which the car's own is then no longer offered in place of.
+let tiltFromLines = null;
+async function readTiltFromMotion(car) {
+  const edit = activeEdit, file = edit?.file;
+  if (!file || typeof DriftAudio === 'undefined' || (groundAngleSet && !groundAngleEstimated)) return;
+  const reading = tiltReading = {};
+  const current = () => tiltReading === reading && selectedCar === car && activeEdit === edit;
+  ready();
+  let session;
+  try {
+    // Three hundred pictures at most, which is what is kept in memory at once.
+    const rate = Math.min(15, 300 / v.duration);
+    session = await DriftAudio.openFrameExport(file, null, rate);
+    if (!session || !current()) return;
+    const width = Math.min(200, v.videoWidth), height = Math.round(v.videoHeight * width / v.videoWidth);
+    const scale = width / v.videoWidth, pictures = [];
+    let index = 0, start = 0;
+    for await (const decoded of session.frames(Math.max(1, Math.floor(v.duration * rate)), { picture: { width, height }, canvas: false })) {
+      if (!current()) return;
+      const p = decoded && (decoded.picture?.p ?? decoded.canvas?.getContext('2d').getImageData(0, 0, width, height).data);
+      if (p) {
+        if (index / rate <= car.time) start = pictures.length;
+        pictures.push({ W: width, H: height, p: new Uint8ClampedArray(p), scale });
+      }
+      index++;
+    }
+    if (pictures.length < 90) return;
+    const step = Math.max(1, Math.floor(pictures.length / 15));
+    const background = combineBackgroundFrames(pictures.filter((_, i) => i % step === 0));
+    await new Promise(resolve => setTimeout(resolve, 0));
+    const at = { x: (car.box.x + car.box.w / 2) * scale, y: (car.box.y + car.box.h / 2) * scale };
+    const ends = carSpreadsInPicture(followMovingCar(pictures, background, start, at, scale));
+    const found = estimateTiltFromCar(ends, v.videoWidth, v.videoHeight);
+    if (!current() || isExporting()) return;
+    carTilt = { car, ends, found };
+    // As when the drive is read in full: a tilt nobody set by hand gives way, and one set by hand is only offered it.
+    const advice = groundAngleEstimated || !groundAngleSet ? carTiltAdvice() : null;
+    if (advice) {
+      // The car tells the tilt to within some degrees, and the lines of the floor near that tilt tell it exactly.
+      const lines = estimateLineTiltNear(grabSelectionFrame(960), advice.degrees, advice.direction);
+      if (lines) applyGroundEstimate(lines);
+      else setGroundAngle(advice.degrees, true, advice.direction);
+      tiltFromLines = lines && { degrees: lines.angle, direction: groundDirection };
+      refreshSelectedCarRectangle();
+      draw();
+    }
+  } catch (error) {
+    console.warn('Could not read the tilt from the drive:', error);
+  } finally {
+    try { await session?.close(); } catch {}
+    if (tiltReading === reading) {
+      tiltReading = null;
+      ready();
+    }
+  }
 }
 
 async function detectCarAt(tap) {
@@ -15499,7 +15659,6 @@ function selectVisualMode(mode) {
     const selected = key === mode;
     const tab = $(key + 'Tab');
     tab.setAttribute('aria-selected', String(selected));
-    if (key !== 'shift') $(key + 'QuickEffect').setAttribute('aria-pressed', String(selected));
     tab.tabIndex = selected ? 0 : -1;
     $(key + 'Settings').classList.toggle('hidden', !selected);
   }
@@ -15508,10 +15667,6 @@ function selectVisualMode(mode) {
 }
 
 for (const [index, key] of visualModes.entries()) {
-  if (key !== 'shift') $(key + 'QuickEffect').onclick = () => {
-    $('effectDetails').open = true;
-    selectVisualMode(key);
-  };
   const tab = $(key + 'Tab');
   tab.onclick = () => {
     // The 3D effect starts from a choice of car, which is among its settings.
@@ -16025,13 +16180,8 @@ function showWorkProgress(message, value = null, stage = 'prepare', from = 0, to
   bindUiText(bar, () => bar.setAttribute('aria-valuetext', value === null ? uiText(message) : `${uiText(message)} ${value}%`));
   percent.hidden = value === null;
   if (value !== null) percent.textContent = `${value}%`;
-  $('drawingEffect').hidden = fastDrawing || stage !== 'draw';
   panel.hidden = false;
 }
-
-// A trial, opened with ?fast: a video is drawn as fast as the device can, not at the speed of the video.
-// The picture then moves too fast to change the effect by, so that choice is put away.
-const fastDrawing = /[?&]fast\b/.test(globalThis.location?.search ?? '');
 
 // Opened with ?timing, the page shows where the time of making a video went, to find what is slow on a phone.
 const workTiming = {
@@ -16047,7 +16197,7 @@ const workTiming = {
     panel.textContent = [
       Object.entries(this.notes).map(([name, value]) => `${name} ${value}`).join(' / '),
       Object.entries(this.ms).map(([name, value]) => `${name} ${Math.round(value)}ms`).join(' / '),
-      `ms per frame: ${['read', 'wait', 'track', 'paint', 'write', 'draw'].map(each).filter(Boolean).join(' / ')}`,
+      `ms per frame: ${['read', 'track', 'paint', 'write', 'draw'].map(each).filter(Boolean).join(' / ')}`,
     ].join('\n');
     panel.hidden = false;
   },
@@ -16109,6 +16259,7 @@ function readCarTilt(frames, car) {
 function carTiltAdvice() {
   if (carTilt?.car !== selectedCar || !selectedCar) return null;
   const degrees = Number($('groundAngle').value) || 0;
+  if (tiltFromLines?.degrees === degrees && tiltFromLines.direction === groundDirection) return null;
   return carTiltDiffers(carTilt.found, carTilt.ends, v.videoWidth, v.videoHeight, degrees, groundDirection)
     ? carTilt.found : null;
 }
@@ -16303,21 +16454,6 @@ async function completeVideoExport(originalFile, driveStart, sourceStart = 0, cu
   return message;
 }
 
-// Draw at the speed of the video so that effects can be switched at the right moment.
-function createFramePacer(rate, { catchUp = true } = {}) {
-  const interval = 1000 / rate;
-  let due, startedAt = -Infinity;
-  return async () => {
-    const now = performance.now();
-    // A late 3D frame starts a new interval, so slow shots never cause a burst afterwards.
-    if (due === undefined || now - due > (catchUp ? 500 : 0)) due = now;
-    const next = Math.max(due, startedAt + interval * .6);
-    if (next > now) await new Promise(resolve => setTimeout(resolve, next - now));
-    startedAt = performance.now();
-    due += interval;
-  };
-}
-
 function resetCameraTimeline() {
   liveTimeline = null;
   const section = $('cameraTimeline');
@@ -16409,7 +16545,6 @@ async function exportFrameByFrame(originalFile) {
     const progress = $('progress');
     const analysis = await getDriveAnalysis(originalFile, session, frameCount, rate);
     let trackDriveFrame = createAnalyzedDriveReplay(analysis);
-    const paceFrame = fastDrawing ? async () => {} : createFramePacer(rate);
     const timeline = startLiveCameraTimeline(driveTrack?.replayCourse);
     // The cuts are decided here, so a later change would not reach this video.
     $('onboardCuts').disabled = $('onboardWipe').disabled = true;
@@ -16422,8 +16557,8 @@ async function exportFrameByFrame(originalFile) {
       for (const { start, end } of cutaway?.cuts ?? []) cutaway.paint(ctx, (start + end) / 2, () => {});
       cutaway?.paintWipe(ctx, 1);
     }
-    // Drawn fast, the picture on the page is refreshed ten times for each second of the video.
-    const renderer = createDriveFrameRenderer(timeline, cutaway, fastDrawing ? 10 : rate);
+    // A video is drawn as fast as the device can. The picture on the page is refreshed ten times for each second of it.
+    const renderer = createDriveFrameRenderer(timeline, cutaway, 10);
     let outputIndex = 0;
     const animate = async (duration, _fps, paint) => {
       const frames = Math.ceil(duration * rate / 1000);
@@ -16452,8 +16587,6 @@ async function exportFrameByFrame(originalFile) {
     for await (const sample of session.frames(frameCount, { picture: small })) {
       if (index >= frameCount) break;
       lap('read');
-      await paceFrame();
-      lap('wait');
       const time = index / rate;
       if (sample) {
         source = sample.canvas;
@@ -17327,7 +17460,6 @@ async function makeFromVideo(garageOnly = false) {
     makeStopped = false;
     $('analysisProgress').hidden = true;
     $('makeSlate').hidden = true;
-    $('drawingEffect').hidden = true;
     releaseCanvas(preparationPreview);
     preparationPreview = null;
     selectionPath = [];
