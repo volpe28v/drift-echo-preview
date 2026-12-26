@@ -1289,7 +1289,7 @@ body:has(#driveReplay[open]), body:has(.garageLoading:not([hidden])) {
       <label class="zoomOption"><input id="replayChaseCar" type="checkbox"><span data-i18n="replayChaseCar">追走の車</span></label>
       <span id="replayRealColorStatus" role="status"></span>
     </div>
-    <div class="replayCarLook"><label class="replayCarType"><span data-i18n="replayBackdrop">背景</span><select id="replayBackdrop"><option value="loft" selected data-i18n="replayGarageLoft">コンクリートのガレージ（暖色）</option><option value="mono" data-i18n="replayGarageMono">コンクリートのガレージ（黒）</option><option value="day" data-i18n="replayGarageDay">コンクリートのガレージ（朝）</option><option value="wood" data-i18n="replayGarageWood">木造のガレージ</option><option value="road" data-i18n="replayBackdropRoad">夜の道（試作）</option><option value="video" data-i18n="replayBackdropVideo">動画の色</option></select></label></div>
+    <div class="replayCarLook"><label class="replayCarType"><span data-i18n="replayBackdrop">背景</span><select id="replayBackdrop"><option value="loft" selected data-i18n="replayGarageLoft">コンクリートのガレージ（暖色）</option><option value="mono" data-i18n="replayGarageMono">コンクリートのガレージ（黒）</option><option value="day" data-i18n="replayGarageDay">コンクリートのガレージ（朝）</option><option value="wood" data-i18n="replayGarageWood">木造のガレージ</option><option value="road" data-i18n="replayBackdropRoad">夜のサーキット</option><option value="video" data-i18n="replayBackdropVideo">動画の色</option></select></label></div>
     <div id="garageClock" class="garageClock"></div>
     <div id="replayDock" class="garageDock">
     <div class="row replaySaving">
@@ -1741,6 +1741,7 @@ const uiStrings = {
   analysisPlay: ["再生", "Play"],
   analysisPause: ["一時停止", "Pause"],
   garageTime: ["時間", "Time"],
+  garageSlow: ["見せ場の演出", "Stage the moments"],
   garageSave: ["撮影", "Record"],
   garageClose: ["閉じる", "Close"],
   garageExit: ["退出", "Exit"],
@@ -1846,7 +1847,7 @@ const uiStrings = {
   replayGarageDay: ["コンクリートのガレージ（朝）", "Concrete garage (morning)"],
   replayGarageWood: ["木造のガレージ", "Timber garage"],
   replayBackdropVideo: ["動画の色", "Colors from the video"],
-  replayBackdropRoad: ["夜の道（試作）", "Road at night (trial)"],
+  replayBackdropRoad: ["夜のサーキット", "Circuit at night"],
   replayRealColor: ["動画の切り抜きを使う", "Use video cutout"],
   replayCarLights: ["ライト", "Lights"],
   replayChaseCar: ["追走の車", "Chase car"],
@@ -9146,28 +9147,39 @@ function createReplayRoad(course) {
     paintFront(ctx, cars) {
       if (!seen) return;
       const { order, pen, near, eye } = seen;
-      // Whether the way from the eye to the car, or to either side of it, passes through the piece of wall.
-      const crosses = (thing, car) => {
-        const dx = car.x - eye[0], dz = car.z - eye[2], long = Math.hypot(dx, dz) || 1;
-        return [-.55, 0, .55].some(aside => {
-          const tx = car.x - dz / long * aside, tz = car.z + dx / long * aside;
-          const rx = tx - eye[0], rz = tz - eye[2], sx = thing.b[0] - thing.a[0], sz = thing.b[1] - thing.a[1];
-          const cross = rx * sz - rz * sx;
-          if (Math.abs(cross) < 1e-9) return false;
-          const qx = thing.a[0] - eye[0], qz = thing.a[1] - eye[2];
-          const along = (qx * sz - qz * sx) / cross, on = (qx * rz - qz * rx) / cross;
-          return along > 0 && along < 1 && on >= 0 && on <= 1;
-        });
+      // Whether a piece of wall hides some of the car: the way from the eye to the car goes through it.
+      const hides = (thing, car) => {
+        const dx = car.x - eye[0], dz = car.z - eye[2], long = Math.hypot(dx, dz);
+        if (long < .01) return false;
+        const sx = thing.b[0] - thing.a[0], sz = thing.b[1] - thing.a[1], length = Math.hypot(sx, sz);
+        const eyeSide = sx * (eye[2] - thing.a[1]) - sz * (eye[0] - thing.a[0]), carSide = sx * (car.z - thing.a[1]) - sz * (car.x - thing.a[0]);
+        if (eyeSide * carSide >= 0 || length < 1e-6) return false;
+        // Where the way from the eye to the car goes through the line of the piece: on the piece itself, or within
+        // a third of a car past either end, for the car is wider than the one point it is taken for. A piece that
+        // runs along beside that way, as the wall a car slides along does, is gone through far from itself, if at
+        // all, and hides nothing.
+        const share = eyeSide / (eyeSide - carSide), x = eye[0] + dx * share, z = eye[2] + dz * share;
+        const along = ((x - thing.a[0]) * sx + (z - thing.a[1]) * sz) / length;
+        return along > -.33 && along < length + .33;
       };
       ctx.save();
       ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = 1;
       ctx.lineJoin = 'round';
       ctx.lineWidth = 1;
+      const far = (x, z) => Math.hypot(x - eye[0], z - eye[2]);
       for (const { thing } of order) {
-        const before = cars.some(car => thing.wall ? crosses(thing, car)
-          : Math.hypot(thing.lamp.x - eye[0], thing.lamp.z - eye[2]) < Math.hypot(car.x - eye[0], car.z - eye[2]) - .3);
-        if (before) stand(ctx, pen, thing, near, false);
+        const [x, z] = thing.wall ? [(thing.a[0] + thing.b[0]) / 2, (thing.a[1] + thing.b[1]) / 2] : [thing.lamp.x, thing.lamp.z];
+        const stands = car => thing.wall ? hides(thing, car) : far(x, z) < far(car.x, car.z) - .3;
+        // What hides one car is not drawn over another that stands before it: a wall between the eye and a car far
+        // off, as one parked beyond the road, lies behind the car that slides along this side of it.
+        const behind = car => {
+          const dx = car.x - eye[0], dz = car.z - eye[2], long = Math.hypot(dx, dz);
+          if (long < .01 || far(x, z) <= long) return false;
+          const deep = ((x - eye[0]) * dx + (z - eye[2]) * dz) / long;
+          return deep > 0 && Math.abs(((z - eye[2]) * dx - (x - eye[0]) * dz) / long) * long / deep < 1.1;
+        };
+        if (cars.some(stands) && !cars.some(car => !stands(car) && behind(car))) stand(ctx, pen, thing, near, false);
       }
       ctx.restore();
     },
@@ -9182,6 +9194,9 @@ function createReplaySmoke(course, { amount, startAngle, dust }) {
   const { points } = course;
   const puffs = [];
   let density = 0, seed = 8233, nextHazeAt = 0;
+  // The longest slide that is kept up heats its tyres: the smoke of it grows thicker and hangs longer as it lasts,
+  // most after some three seconds. Only that one, so that it stands out of the drive.
+  const [hold] = dust ? [] : findDriveMoments(course).holds;
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   const end = points.at(-1).t;
   const steps = Math.floor((end - points[0].t) / replaySmokeStep);
@@ -9194,6 +9209,7 @@ function createReplaySmoke(course, { amount, startAngle, dust }) {
     const moving = tracked && speed > .45;
     const travel = Math.atan2(vz, vx);
     const drift = moving ? Math.abs(mixReplayAngle(travel, pose.heading, 1) - travel) / replayRadians : 0;
+    const built = hold && t <= hold.to ? Math.min(1, Math.max(0, t - hold.from - .5) / 2.4) : 0;
     density = settleSmokeDensity(density, moving ? smokeDensityFor(drift, speed, startAngle, dust) : 0, replaySmokeStep);
     if (!moving || density < .03) continue;
 
@@ -9207,11 +9223,11 @@ function createReplaySmoke(course, { amount, startAngle, dust }) {
         t, x: pose.x, z: pose.z,
         offsetX: -.34 * cos - .18 * side * sin, offsetZ: -.34 * sin + .18 * side * cos,
         vx: vx * .10 - back * cos - spread * sin, vz: vz * .10 - back * sin + spread * cos,
-        life: ((dust ? .85 : 1.25) + random() * .45) * (1 + (amount - 1) * .18),
+        life: ((dust ? .85 : 1.25) + random() * .45) * (1 + (amount - 1) * .18) * (1 + .4 * built),
         size: .09 + random() * .05,
-        growth: ((dust ? .40 : .34) + random() * .16) * (1 + (amount - 1) * .24) * (.6 + .4 * density),
+        growth: ((dust ? .40 : .34) + random() * .16) * (1 + (amount - 1) * .24) * (.6 + .4 * density) * (1 + .3 * built),
         rise: (dust ? .10 : .16) + random() * .12,
-        alpha: Math.min(.9, (dust ? .48 : .72) * strength * amount * (.8 + random() * .2)),
+        alpha: Math.min(.9, (dust ? .48 : .72) * strength * amount * (.8 + random() * .2) * (1 + .45 * built)),
         seed: random(), dust: dust ? 1 : 0,
       });
     }
@@ -9404,23 +9420,35 @@ function planReplayShots(course) {
   const lengths = { crane: 4.5, lead: 3.5, corner: 3.5, road: 2.5, spin: 4, ground: 2.5, side: 3.5, top: 3.5 };
   const bearing = createReplayBearing(course);
   const shots = [], end = Math.max(course.duration, course.points.at(-1).t);
+  const staged = (kind, start, length) => {
+    const middle = Math.max(course.points[0].t, Math.min(course.points.at(-1).t, start + length * .55));
+    const pose = replayPoseAt(course, middle), heading = bearing(middle);
+    const turn = bearing(middle + .4) - bearing(middle - .4);
+    return { kind, start, length, bearing, side: turn > 0 ? -1 : 1,
+      anchor: { x: pose.x, z: pose.z, heading, across: [-Math.sin(heading), Math.cos(heading)] } };
+  };
   for (let start = 0, i = 0; start < end; i++) {
     const kind = order[i % order.length];
     const rest = end - start - lengths[kind];
     // Stretch the last shot instead of flashing one more.
     const length = rest < 2 ? lengths[kind] + rest : lengths[kind];
-    const middle = Math.max(course.points[0].t, Math.min(course.points.at(-1).t, start + length * .55));
-    const pose = replayPoseAt(course, middle), heading = bearing(middle);
-    const turn = bearing(middle + .4) - bearing(middle - .4);
-    shots.push({ kind, start, length, bearing, side: turn > 0 ? -1 : 1,
-      anchor: { x: pose.x, z: pose.z, heading, across: [-Math.sin(heading), Math.cos(heading)] } });
+    shots.push(staged(kind, start, length));
     start += length;
   }
+  // The moments of the drive take the picture from whatever shot is running, and give it back after: a slide that is
+  // kept up and a flick are both seen from just ahead of the car, where the nose swings and nothing beside the road
+  // stands between: a camera beside the car would look at the walls of a road.
+  const { holds, flicks } = findDriveMoments(course);
+  shots.moments = [
+    ...flicks.map(({ t }) => staged('lead', Math.max(0, t - 1.1), 2.7)),
+    ...holds.map(({ from, to }) => staged('lead', from + .2, Math.min(5, to - from - .2))),
+  ];
   return shots;
 }
 
 function replayBroadcastAt(course, shots, time, room) {
-  const shot = shots.findLast(({ start }) => start <= time) ?? shots[0];
+  const shot = shots.moments?.find(({ start, length }) => time >= start && time < start + length) ??
+    shots.findLast(({ start }) => start <= time) ?? shots[0];
   const progress = Math.max(0, Math.min(1, (time - shot.start) / shot.length));
   return replayShots[shot.kind](course, time, { ...shot, progress }, room);
 }
@@ -10169,6 +10197,9 @@ function addReplayFollow(points) {
   return points.map((point, i) => ({ ...point, follow: follow[i] * replayRadians }));
 }
 
+// How many times a second the body swings on its springs, and how soon it settles: 1 would not swing at all.
+const replayChassisBeat = 1.9, replayChassisDamping = .26;
+
 function addReplayChassis(points) {
   const course = { points };
   const window = .15;
@@ -10179,15 +10210,35 @@ function addReplayChassis(points) {
     const cos = Math.cos(point.heading), sin = Math.sin(point.heading);
     return [az * cos - ax * sin, ax * cos + az * sin];
   });
-  // The body leans away from the acceleration measured along the path, and the suspension softens sudden changes.
-  const lean = (axis, limit) => fitAngularSeries(points,
-    loads.map(load => ({ angle: limit * Math.tanh(load[axis] / 9) })), { key: 'angle', stiffnessTime: .08 });
-  const roll = lean(0, 5), pitch = lean(1, 2.2);
+  // The body leans away from the acceleration measured along the path, far enough for the weight to be seen going
+  // from one side to the other. It rides on springs: thrown over, it swings past where it comes to rest and settles
+  // back, so a quick change of direction rocks the car as its weight follows.
+  const lean = (axis, limit) => {
+    const wanted = fitAngularSeries(points,
+      loads.map(load => ({ angle: limit * Math.tanh(load[axis] / 9) })), { key: 'angle', stiffnessTime: .05 });
+    const pull = (2 * Math.PI * replayChassisBeat) ** 2, hold = 2 * replayChassisDamping * 2 * Math.PI * replayChassisBeat;
+    let angle = wanted[0] ?? 0, speed = 0;
+    return wanted.map((target, i) => {
+      const elapsed = i ? points[i].t - points[i - 1].t : 0;
+      // After a silence the car is found again at rest on its springs.
+      if (elapsed > replayGap || points[i].stopped) { angle = target; speed = 0; return angle; }
+      const steps = Math.max(1, Math.ceil(elapsed * 240)), step = elapsed / steps, from = i ? wanted[i - 1] : target;
+      for (let k = 1; k <= steps; k++) {
+        speed += (pull * (from + (target - from) * k / steps - angle) - hold * speed) * step;
+        angle += speed * step;
+      }
+      return angle;
+    });
+  };
+  const roll = lean(0, 9), pitch = lean(1, 5);
+  // The push itself, to the side and ahead, evened out a little: what a meter of it shows.
+  const push = axis => fitAngularSeries(points, loads.map(load => ({ angle: load[axis] })), { key: 'angle', stiffnessTime: .06 });
+  const aside = push(0), ahead = push(1);
   let distance = 0;
   return points.map((point, i) => {
     const from = points[i - 1];
     if (from && point.t - from.t <= replayGap) distance += Math.hypot(point.x - from.x, point.z - from.z);
-    return { ...point, distance, roll: roll[i] * replayRadians, pitch: pitch[i] * replayRadians };
+    return { ...point, distance, roll: roll[i] * replayRadians, pitch: pitch[i] * replayRadians, aside: aside[i], ahead: ahead[i] };
   });
 }
 
@@ -10493,7 +10544,18 @@ function replayPoseAt(course, time) {
     distance: from.distance + (to.distance - from.distance) * weight,
     roll: from.roll + (to.roll - from.roll) * weight,
     pitch: from.pitch + (to.pitch - from.pitch) * weight,
+    aside: (from.aside ?? 0) + ((to.aside ?? 0) - (from.aside ?? 0)) * weight,
+    ahead: (from.ahead ?? 0) + ((to.ahead ?? 0) - (from.ahead ?? 0)) * weight,
     heading: mixReplayAngle(from.heading, to.heading, weight), stopped: from.stopped && to.stopped, gap: false };
+}
+
+// How hard the car is pushed at a moment, in g as the model itself is: `aside` toward its right, `ahead` toward its
+// nose. A model that slides on hard tyres is pushed far less than a car of full size, a tenth of a g or two.
+function replayLoadAt(course, time) {
+  const pose = replayPoseAt(course, time);
+  if (pose.gap) return { aside: 0, ahead: 0 };
+  const g = (course.lengthMm ?? 155) / 1000 / 9.81 / (course.carScale || 1);
+  return { aside: (pose.aside ?? 0) * g, ahead: (pose.ahead ?? 0) * g };
 }
 
 // Scale speed for a 1:28 RC car. Convert millimetres per second to km/h.
@@ -11079,7 +11141,8 @@ function fitShiftScale(course, selection, model) {
 const replayChaserPaint = '#3d4a57';
 
 // How far each view leans into a bend, relative to how far the body rolls out of it.
-const replayViewLean = { cockpit: 1, onboard: 1, road: 1, rear: -1, chase: .2 };
+// The body rolls far, to be seen from outside. A camera on it leans less than that, or the road would tip too much.
+const replayViewLean = { cockpit: .7, onboard: .7, road: .7, rear: -.7, chase: .14 };
 
 // Cameras fixed to the car: their place in car lengths, the downward pitch, and the lens.
 // The driver cannot look further back than `reach`, where the opened cabin would show.
@@ -11161,7 +11224,7 @@ function replayHeadAt(time, poseAt, scale) {
   const rough = Math.min(1, speed / 4);
   const wave = (a, b, c) => Math.sin(time * a) * .5 + Math.sin(time * b + 1.3) * .3 + Math.sin(time * c + 2.1) * .2;
   return { up: wave(71, 113, 167) * .0022 * rough, nod: wave(59, 97, 139) * .0045 * rough,
-    tip: wave(47, 83, 151) * .004 * rough, lean: .7, glance: .6 };
+    tip: wave(47, 83, 151) * .004 * rough, lean: .5, glance: .6 };
 }
 
 function replayCameraAt(course, time, view, orbit, carScale, look, width, height) {
@@ -11247,7 +11310,8 @@ function aimedReplayCamera(pose, eyeX, eyeHeight, eyeZ, yaw, pitch, tilt, focal)
 // `chased` adds the second car that follows the first. Otherwise it stands where it is `parked`.
 // `flown` leaves the garage's drone out of the picture, because the view is the drone's.
 function drawDriveReplay(ctx, course, time, view, { orbit, floor, carScale = 1, car = null, smoke = null, look = null, backdrop = null,
-  shift = null, exposures = [0], lights = false, chased = false, parked = null, flown = false, meter = false, plain = false } = {}) {
+  shift = null, exposures = [0], lights = false, chased = false, parked = null, flown = false, meter = false, plain = false,
+  loadMeter = Boolean(meter) } = {}) {
   const { width, height } = ctx.canvas;
   const near = .12, reach = 34;
   const cameraAt = moment => shift ? replayShiftCamera(course, moment, width, height, shift, carScale) : replayCameraAt(course, moment, view, orbit, carScale, look, width, height);
@@ -11343,7 +11407,18 @@ function drawDriveReplay(ctx, course, time, view, { orbit, floor, carScale = 1, 
   }
   const hidden = view === 'road' || view === 'rear';
   // The dial is for the road ahead. Looking back, the picture is left clear.
-  const dial = () => meter && view === 'road' && paintReplayMeter(ctx, replayDialAt(course, time, carScale), meter === true ? 0 : meter);
+  const dial = () => {
+    if (view !== 'road') return;
+    const inset = meter === true || !meter ? 0 : meter, r = Math.min(width, height) * .2;
+    if (meter) paintReplayMeter(ctx, replayDialAt(course, time, carScale), inset);
+    // Where the weight of the car is: in the left corner, clear of the buttons in the middle and of the dial.
+    if (loadMeter) {
+      const trail = [.24, .18, .12, .06].map(ago => replayLoadAt(course, time - ago));
+      if (meter) paintReplayLoad(ctx, replayLoadAt(course, time), trail, r * 1.05 + inset, height - r * 1.12 - inset, r * .64);
+      // Alone, it stands in the middle of the lower edge: a small picture may be cut at its sides to fit its frame.
+      else paintReplayLoad(ctx, replayLoadAt(course, time), trail, width / 2, height - r * 1.3, r * .8);
+    }
+  };
   if (lights) car?.paintBeams(ctx, carPoint, { focal, near, reach, hidden });
   garage?.paintRoom(ctx, flown);
 
@@ -11496,6 +11571,70 @@ function paintReplayScreenFrame(ctx, width, height) {
 
 // Where the view shows nothing of the car it rides in, an open dial in the corner stands for its dash, laid straight
 // over the road: the needle is the angle of the slide, as the revs would be, and the speed is written under it.
+// Where the weight of the car lies, seen from above with the nose up: a ball that runs to the side the car is pushed
+// from, as a ball left on its floor would, and the four tyres, each brighter the more it carries. Braking sends the
+// ball ahead, a bend sends it outward. The rim is a fifth of a g. `trail` is the push a little while before.
+function paintReplayLoad(ctx, load, trail, cx, cy, r) {
+  const full = .2, ink = '#f4f6f8', warm = '#ffd23c';
+  const at = ({ aside, ahead }) => {
+    const x = -aside / full, y = ahead / full, far = Math.hypot(x, y);
+    return far > 1 ? [x / far * r, y / far * r] : [x * r, y * r];
+  };
+  ctx.save();
+  ctx.translate(cx, cy);
+  const shade = ctx.createRadialGradient(0, 0, r * .3, 0, 0, r * 1.45);
+  shade.addColorStop(0, '#0000008a');
+  shade.addColorStop(1, '#00000000');
+  ctx.fillStyle = shade;
+  ctx.fillRect(-r * 1.5, -r * 1.5, r * 3, r * 3);
+  ctx.lineWidth = Math.max(1, r * .028);
+  for (const [ring, color] of [[1, '#f4f6f8cc'], [.5, '#f4f6f855']]) {
+    ctx.strokeStyle = color;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * ring, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = '#f4f6f833';
+  ctx.beginPath();
+  ctx.moveTo(-r, 0); ctx.lineTo(r, 0);
+  ctx.moveTo(0, -r); ctx.lineTo(0, r);
+  ctx.stroke();
+  // The car, and what each tyre carries: a quarter each at rest, more where the weight has gone.
+  const long = r * .62, wide = r * .3, tyreLong = r * .2, tyreWide = r * .1;
+  ctx.fillStyle = '#f4f6f822';
+  ctx.strokeStyle = '#f4f6f877';
+  ctx.beginPath();
+  ctx.rect(-wide / 2, -long / 2, wide, long);
+  ctx.fill();
+  ctx.stroke();
+  for (const [left, front] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+    const carried = Math.max(0, Math.min(1, .35 + (left * load.aside - front * load.ahead) / full * .65));
+    ctx.fillStyle = `rgb(${Math.round(70 + 185 * carried)},${Math.round(76 + 134 * carried)},${Math.round(84 - 24 * carried)})`;
+    ctx.fillRect(-left * (wide / 2 + tyreWide * .2) - (left > 0 ? tyreWide : 0), -front * long * .3 - tyreLong / 2, tyreWide, tyreLong);
+  }
+  trail.forEach((past, i) => {
+    const [x, y] = at(past);
+    ctx.fillStyle = `rgba(255,210,60,${.12 + i * .09})`;
+    ctx.beginPath();
+    ctx.arc(x, y, r * (.07 + i * .012), 0, Math.PI * 2);
+    ctx.fill();
+  });
+  const [x, y] = at(load);
+  ctx.fillStyle = warm;
+  ctx.strokeStyle = '#1a1c20';
+  ctx.lineWidth = Math.max(1, r * .03);
+  ctx.beginPath();
+  ctx.arc(x, y, r * .13, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = ink;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = `italic 800 ${r * .3}px system-ui, sans-serif`;
+  ctx.fillText(`${Math.hypot(load.aside, load.ahead).toFixed(2)} G`, 0, r * 1.3);
+  ctx.restore();
+}
+
 function paintReplayMeter(ctx, { slip, kmh }, inset = 0) {
   const { width, height } = ctx.canvas, r = Math.min(width, height) * .2;
   const from = Math.PI * .62, sweep = Math.PI * 1.42, most = 100, red = 60;
@@ -11912,6 +12051,9 @@ function summarizeDrive(course) {
     switches };
 }
 
+// How much of the picture before stays under each picture while the drive runs: 0 for none. A trial.
+const replayTrailAlways = .1;
+
 function createDriveReplayViewer({ panel, canvas, onboard, drone: droneButton, orbitButton, watchButton, spots, broadcastSpot, sofaSpot, walkSpot, trackCar,
   orbitHelp, seats, driverSeat, roadSeat, wheelSeat, rearSeat, tandemSeat,
   original, corrected, rotationComparison, play, seek, timeLabel, carSize, carSizeValue, carType, realColor, realColorStatus, carLights, backdropChoice,
@@ -11930,6 +12072,7 @@ function createDriveReplayViewer({ panel, canvas, onboard, drone: droneButton, o
   const seatButtons = { onboard: driverSeat, road: roadSeat, wheel: wheelSeat, rear: rearSeat, tandem: tandemSeat };
   const headingModes = { before: original, points: corrected };
   let stage = { full: false, turned: false };
+  let moments, ghost, ghostFresh = false, ghostAt = 0;
   let loadCourse, course, context, frame, renderedAt, playLabel, background, floor, backdrop, car, smokeSettings, smoke, roomSmokeSettings, roomSmoke;
   let sizeChosen = false;
   let readLivery, livery, photoSheet, photosAsked;
@@ -12366,11 +12509,52 @@ function createDriveReplayViewer({ panel, canvas, onboard, drone: droneButton, o
 
     const trackTime = visualTime(time);
     const visibleCourse = headingMode === 'before' ? { ...course, points: course.before } : course;
+    // Through a flick the drive runs at half its pace, unless that is turned off beside the paces.
+    const pace = Number(video.dataset?.rate) || 1;
+    const staged = video.dataset?.slow !== 'off';
+    const slowed = isPlaying() && staged ? replaySlowAt(moments ??= findDriveMoments(course), trackTime) : 1;
+    const paced = pace * slowed;
+    if (Math.abs(video.playbackRate - paced) > .01) video.playbackRate = paced;
     if (!force && renderedAt === trackTime) return;
     if (stage.full && (isPlaying() || stick || keys.size || destination || returning || pointer?.moved)) sample(performance.now());
     renderedAt = trackTime;
     if (shown) shown.painted = true;
     const inside = draw(context, visibleCourse, trackTime);
+    // Slowed through a flick, each picture stays a little under the next, so that the car trails an afterimage.
+    // The hold slows less than the flick and trails as much.
+    // And while the drive runs at all, a little of each picture stays: the edges of what moves are softened by it.
+    // A picture from another moment, as after a seek, is not one to leave under this one.
+    const trail = Math.max(isPlaying() ? replayTrailAlways / .75 : 0, Math.min(1, (1 - slowed) / replaySlowDepth * 1.3));
+    if (Math.abs(trackTime - ghostAt) > .25) ghostFresh = false;
+    ghostAt = trackTime;
+    if (trail > .02 && typeof context.drawImage === 'function' && typeof document !== 'undefined') {
+      const { width, height } = context.canvas;
+      if (!ghost || ghost.width !== width || ghost.height !== height) {
+        ghost = Object.assign(document.createElement('canvas'), { width, height });
+        ghostFresh = false;
+      }
+      const kept = ghost.getContext?.('2d');
+      if (kept) {
+        if (ghostFresh) {
+          context.save();
+          context.globalAlpha = .75 * trail;
+          context.drawImage(ghost, 0, 0);
+          context.restore();
+        }
+        kept.globalCompositeOperation = 'copy';
+        kept.drawImage(context.canvas, 0, 0);
+        ghostFresh = true;
+      }
+    } else ghostFresh = false;
+    // In a moment of the drive, black bars close in from above and below, as on a film.
+    const bars = staged ? replayMomentAt(moments ??= findDriveMoments(course), trackTime) * context.canvas.height * .11 : 0;
+    if (bars > .5) {
+      context.fillStyle = '#000';
+      context.beginPath();
+      context.rect(0, 0, context.canvas.width, bars);
+      context.rect(0, context.canvas.height - bars, context.canvas.width, bars);
+      context.fill();
+    }
     sound?.(inside);
     if (usesStick() && stick) paintStick();
     paintPrompts();
@@ -13136,7 +13320,7 @@ function createDriveReplayViewer({ panel, canvas, onboard, drone: droneButton, o
       shiftBackdrop = shiftSmoke = undefined;
       background = sourceBackground;
       loadCourse = load;
-      course = orbit = renderedAt = shots = tours = walk = drone = standing = prompt = glide = shownPlace = shownEye = undefined;
+      course = orbit = renderedAt = shots = moments = tours = walk = drone = standing = prompt = glide = shownPlace = shownEye = undefined;
       if (!sizeChosen) setCarSize(null);
       panel.open = false;
       status.dataset.message = '';
@@ -13179,7 +13363,7 @@ function createDriveReplayViewer({ panel, canvas, onboard, drone: droneButton, o
       // Without the car around it: on a screen this small the cabin would hide most of the way ahead.
       drawDriveReplay(target, bodyPaint ? { ...course, paint: bodyPaint } : course, time, 'road', {
         floor: backdrop?.ground ?? floor, backdrop, car, smoke: smoke ?? roomSmoke, carScale: scale, lights: carLights.checked,
-        look: { yaw: 0, pitch: 0 }, meter: false,
+        look: { yaw: 0, pitch: 0 }, meter: false, loadMeter: true,
       });
       return true;
     },
@@ -13912,6 +14096,52 @@ function analyzeDrive(course, step = 1 / 30) {
     bounds: xs.length ? { left: Math.min(...xs), right: Math.max(...xs), far: Math.min(...zs), close: Math.max(...zs) } : null,
     stats: tell(),
   };
+}
+
+// The moments of a drive that are worth a look of their own: the best of each kind and no more, since a thing shown
+// every time is soon not looked at. `holds`: the longest drift that was kept up to one side, as the analysis tells
+// it, if it lasted a second and a half. `flicks`: where it was thrown from a slide to
+// one side into a slide to the other, 25 degrees or more each, within seven tenths of a second each way: the one
+// with the most angle on both sides. Either list is empty in a drive that has none.
+function findDriveMoments(course) {
+  const { times, angle, switches, stats } = analyzeDrive(course), holds = [], flicks = [];
+  // The hold is the one the analysis names as the longest, so that both show the same stretch.
+  if (stats.hold?.seconds >= 1.5) holds.push({ from: stats.hold.from, to: stats.hold.from + stats.hold.seconds, side: stats.hold.side });
+  const most = (from, to) => times.reduce((size, t, i) => t >= from && t <= to && angle[i] !== null ? Math.max(size, Math.abs(angle[i])) : size, 0);
+  for (const { t } of switches) {
+    const size = Math.min(most(t - .7, t), most(t, t + .7));
+    if (size >= 25 && !(flicks[0]?.size >= size)) flicks[0] = { t, size };
+  }
+  return { holds, flicks };
+}
+
+// How far into one of its moments a drive is, from 0 outside them to 1 within: the hold from its start to its end,
+// the flick from a little before the car swings over until it has settled. It rises and falls over a third of a
+// second, as the black bars of a film do that close in on the picture for it.
+function replayMomentAt(moments, time) {
+  let into = 0;
+  for (const [from, to] of [...moments.holds.map(({ from, to }) => [from, Math.min(to, from + 6)]), ...moments.flicks.map(({ t }) => [t - .9, t + 1.4])]) {
+    into = Math.max(into, Math.max(0, Math.min(1, (time - from) / .35 + 1, (to - time) / .35 + 1)));
+  }
+  return into * into * (3 - 2 * into);
+}
+
+// How fast a drive is shown at a moment, of the pace it is played at: three tenths through each flick, from a little before
+// the car swings over until it has caught its slide, and eased in and out so that the pace does not jump.
+// The hold slows too, as long as a flick does, in its middle.
+const replaySlowDepth = .7;
+function replaySlowAt(moments, time) {
+  let slow = 0;
+  for (const { t } of moments.flicks) {
+    const before = (time - (t - .6)) / .25, after = (t + .9 - time) / .25;
+    slow = Math.max(slow, Math.max(0, Math.min(1, before, after)));
+  }
+  // The hold slows for a while in its middle, less deeply and more gently: to about half the pace.
+  for (const { from, to } of moments.holds) {
+    const middle = (from + Math.min(to, from + 6)) / 2, reach = Math.min(.75, (to - from) / 2);
+    slow = Math.max(slow, .7 * Math.max(0, Math.min(1, (time - (middle - reach)) / .25, (middle + reach - time) / .25)));
+  }
+  return 1 - replaySlowDepth * slow * slow * (3 - 2 * slow);
 }
 
 // The laps of a drive that goes round: every time the car comes through one place again, going the same way.
@@ -15783,6 +16013,8 @@ function createGarageScreen({ find, viewer, clock, fullscreen, save, makeMovie, 
   timeBox.append(panel.querySelector('.driveReplayTransport'));
   const speeds = [.25, .5, 1, 2].map(rate => {
     const speed = button(timeBox, '', null, () => {
+      // The pace that is chosen. The drive itself slows through a flick, of this pace.
+      if (clock.dataset) clock.dataset.rate = rate;
       clock.playbackRate = rate;
       updateRate();
     });
@@ -15790,8 +16022,15 @@ function createGarageScreen({ find, viewer, clock, fullscreen, save, makeMovie, 
     speed.dataset.rate = rate;
     return speed;
   });
+  // Whether the drive slows through its flicks.
+  const slow = button(timeBox, 'gSlow', 'garageSlow', () => {
+    if (clock.dataset) clock.dataset.slow = clock.dataset.slow === 'off' ? 'on' : 'off';
+    updateRate();
+  });
   function updateRate() {
-    for (const speed of speeds) speed.setAttribute('aria-pressed', Number(speed.dataset.rate) === clock.playbackRate);
+    const chosen = Number(clock.dataset?.rate) || clock.playbackRate;
+    for (const speed of speeds) speed.setAttribute('aria-pressed', Number(speed.dataset.rate) === chosen);
+    slow.setAttribute('aria-pressed', clock.dataset?.slow !== 'off');
   }
   updateRate();
   function layTime() {
