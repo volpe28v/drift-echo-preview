@@ -311,6 +311,9 @@ input[type=range] { width: 100%; height: 34px; margin: 0; accent-color: var(--in
   font-size: 14px;
   cursor: pointer;
 }
+.tireMarksOption { display: none; }
+.cameraMoves .tireMarksOption { display: flex; align-items: center; width: fit-content; min-height: 40px; gap: 8px; margin-bottom: 10px; font-size: 14px; cursor: pointer; }
+.tireMarksOption input { margin: 0; accent-color: var(--ink); }
 
 .zoomOption input { margin: 0; accent-color: var(--ink); }
 .zoomOption:has(input:disabled) { color: #8f897c; cursor: not-allowed; }
@@ -327,7 +330,7 @@ input[type=range] { width: 100%; height: 34px; margin: 0; accent-color: var(--in
 
 .smokeColorSetting { display: flex; flex-wrap: wrap; }
 .smokeColorSetting label { min-width: 7em; }
-.smokeColorSetting select, .replayCarType select {
+.smokeColorSetting select, .replayCarType select, .tireMarksOption select {
   min-height: 36px;
   padding: 4px 8px;
   border: 1px solid #8a8273;
@@ -1208,7 +1211,7 @@ body:has(#driveReplay[open]), body:has(.garageLoading:not([hidden])) {
   <button id="groundAngleFromCar" type="button" class="tiltOffer" hidden></button>
   <p id="groundAnglePrompt" role="status" hidden data-i18n="tiltHint">斜めから撮った動画は、緑の枠が車体に沿うように調整できます。</p>
 </div>
-<label id="movingCameraOption" class="movingCameraOption" hidden><input id="movingCamera" type="checkbox"><span data-i18n="movingCamera">カメラが動く動画として作る（試作・煙のみ）</span></label>
+<label id="movingCameraOption" class="movingCameraOption" hidden><input id="movingCamera" type="checkbox"><span data-i18n="movingCamera">カメラが動く動画として作る（試作・煙とタイヤ痕と音のみ）</span></label>
 <div class="controlSheet">
 <ol id="setupSteps" class="setupSteps" aria-label="作り方の手順" data-i18n-aria-label="setupSteps">
   <li id="stepChoose" aria-current="step" data-i18n="chooseVideo">動画を選ぶ</li>
@@ -1280,6 +1283,9 @@ body:has(#driveReplay[open]), body:has(.garageLoading:not([hidden])) {
   <div class="setting"><label for="smokeAmount" data-i18n="smokeVolume">煙の量</label><input id="smokeAmount" type="range" min="1" max="6" value="3" step="1" aria-valuetext="標準" data-i18n-aria-valuetext="normal"><span id="smokeAmountVal" class="value" data-i18n="normal">標準</span></div>
   <div class="setting"><label for="smokeSensitivity" data-i18n="smokeSensitivity">煙の出やすさ</label><input id="smokeSensitivity" type="range" min="1" max="5" value="3" step="1" aria-valuetext="標準" data-i18n-aria-valuetext="normal"><span id="smokeSensitivityVal" class="value" data-i18n="normal">標準</span></div>
 </div>
+<label class="tireMarksOption"><input id="tireMarks" type="checkbox" checked><span data-i18n="tireMarks">タイヤ痕</span></label>
+<label class="tireMarksOption"><input id="movingTires" type="checkbox"><span data-i18n="replayTires">タイヤの音</span></label>
+<label class="tireMarksOption"><span data-i18n="replayEngine">エンジン音</span><select id="movingEngine"><option value="off" selected data-i18n="engine_off">なし</option><option value="six" data-i18n="engine_six">直6ターボ</option><option value="rally" data-i18n="engine_rally">ラリー（3気筒ターボ）</option></select></label>
 <label class="zoomOption"><input id="autoZoom" type="checkbox" checked><span data-i18n="autoZoom">自動拡大</span></label>
 <label class="zoomOption"><input id="onboardCuts" type="checkbox" checked><span data-i18n="onboardCuts">車載カットを差し込む</span></label>
 <label class="zoomOption"><input id="onboardWipe" type="checkbox" checked><span data-i18n="onboardWipe">車載の映像を隅に映す</span></label>
@@ -2089,12 +2095,15 @@ const uiStrings = {
   checkingHistory: ["前回の編集を確認中…", "Checking for a previous edit…"],
   unreadableVideo: ["動画を読み込めませんでした。動画ファイルを選び直してください。", "Could not load this video. Choose a different video file."],
   tapCar: ["車体の中央をタップしてください。", "Tap the center of the car."],
-  movingCamera: ["カメラが動く動画として作る（試作・煙のみ）", "Make it as a video whose camera moves (trial, smoke only)"],
+  movingCamera: ["カメラが動く動画として作る（試作・煙とタイヤ痕と音のみ）", "Make it as a video whose camera moves (trial, smoke, tire marks and sound only)"],
+  tireMarks: ["タイヤ痕", "Tire marks"],
   movingChecking: ["カメラの動きを確認中…", "Checking whether the camera moves…"],
   tapMovingCar: ["カメラが動く動画です。車体の中央をタップしてください。", "The camera moves in this video. Tap the center of the car."],
   movingFound: ["カメラが動く動画として、車体を選択しました。", "Car selected, in a video whose camera moves."],
   movingReading: ["床の動きを読み取り中", "Following the floor"],
   movingLeveling: ["床の傾きを合わせています", "Leveling the floor"],
+  movingSoundFailed: ["エンジンやタイヤの音を作れませんでした。音を足していない動画を保存できます。", "The engine and tire sound could not be made. The video can be saved without them."],
+  movingNoEngine: ["動画を保存できます。元動画に音がないので、エンジン音は付いていません。", "The video can be saved. It has no engine sound, as the original has no sound to make it from."],
   movingPartly: ["動画を保存できます。途中で車体を見失ったところには煙がありません。別の場面で車体を選び直すと、うまくいくことがあります。", "The video can be saved. There is no smoke where the car was lost. It may work better if you choose the car at another moment."],
   movingFailed: ["車体を追えませんでした。車体が大きく見える場面で選び直すと、うまくいくことがあります。", "The car could not be followed. It may work if you choose it where it looks larger."],
   carSelected: ["車体を選択しました。", "Car selected."],
@@ -3853,6 +3862,8 @@ function carBoxOutline(projection, x, y, heading, length) {
   return { outline: [...chain(sorted), ...chain(sorted.reverse())], frame: points };
 }
 
+// The least share of the car and its box together that both cover, for the box to be on the car.
+const carBoxFit = .45;
 function fitCarBox(sprite, mask, projection, length, includeUncertain = false) {
   if (!sprite || !mask || !projection.eye || !(length > 0)) return null;
   const { w, h, p } = mask;
@@ -3933,7 +3944,7 @@ function fitCarBox(sprite, mask, projection, length, includeUncertain = false) {
   const scores = coarse.map(fit => fit.score).sort((a, b) => a - b);
   // A car lost in smoke, or one whose outline fits as well turned any way, tells nothing about its heading. Nor does
   // one seen as a round blob: end on, or with only part of its body found, a few stray pixels decide which way it leans.
-  const usable = long >= carBoxLong && best.score >= .45 && best.score - scores[scores.length >> 1] >= .05;
+  const usable = long >= carBoxLong && best.score >= carBoxFit && best.score - scores[scores.length >> 1] >= .05;
   if (!usable && !includeUncertain) return null;
   const heading = Math.atan2(Math.sin(2 * best.heading), Math.cos(2 * best.heading)) / 2;
   return { x: best.x, y: best.y, heading, length: best.size, breadth: best.size * carBoxBreadth, corners: best.frame.slice(0, 4), frame: best.frame, usable,
@@ -3949,16 +3960,15 @@ function measureCarBox(sprite, mask, projection, workspace) {
 
 // The box laid on the car with its shade, or on the car without it: whichever of the two looks more like a box. A car
 // beside a broad shade does without it, and a car with dark parts of its own, which are taken for shade and leave it in
-// pieces, does with it. Where the better of the two tells no heading, the other is no better witness. The two boxes lie
-// a little apart, so the one in use, noted in `choice`, stays until the other is clearly better: changing between two
-// that fit alike would shake the car.
+// pieces, does with it. Where the better of the two tells no heading, as its `usable` says, the other is no better
+// witness. The two boxes lie a little apart, so the one in use, noted in `choice`, stays until the other is clearly
+// better: changing between two that fit alike would shake the car.
 const carBoxLead = .06;
 function fitCarBoxToEither(sprite, mask, body, projection, length, choice) {
-  if (body === mask) return fitCarBox(sprite, mask, projection, length);
+  if (body === mask) return fitCarBox(sprite, mask, projection, length, true);
   const whole = fitCarBox(sprite, mask, projection, length, true), bare = fitCarBox(sprite, body, projection, length, true);
   if (whole && bare) choice.bare = bare.score - whole.score > (choice.bare ? -carBoxLead : carBoxLead);
-  const best = whole && bare ? (choice.bare ? bare : whole) : whole ?? bare;
-  return best?.usable ? best : null;
+  return whole && bare ? (choice.bare ? bare : whole) : whole ?? bare;
 }
 
 function createGroundOrientation(projection, car, startFromObservedHeading = false) {
@@ -3975,9 +3985,12 @@ function createGroundOrientation(projection, car, startFromObservedHeading = fal
 
   // `body` is the mask without the shade beside the car, where that could be told.
   return (sprite, mask, center, time, body = mask) => {
-    const rectangle = selected?.box ? fitCarBoxToEither(sprite, mask, body, projection, groundLength, choice)
-      : fitGroundRectangle(sprite, mask, projection, workspace);
-    const point = rectangle ?? projection.toGround(center.x, center.y);
+    const box = selected?.box ? fitCarBoxToEither(sprite, mask, body, projection, groundLength, choice) : null;
+    const rectangle = selected?.box ? (box?.usable ? box : null) : fitGroundRectangle(sprite, mask, projection, workspace);
+    // A car seen end on tells no heading, but its box still stands where the car does. The middle of the picture of it
+    // does not: the car is as high as it is, so that lies on the floor behind it, by half a car in a low view. A box that
+    // does not fit is not on the car.
+    const point = rectangle ?? (box?.score >= carBoxFit ? box : null) ?? projection.toGround(center.x, center.y);
     while (history.length && time - history[0].t > .25) history.shift();
     const travel = point ? measureTravel(history, time, point, groundLength) : undefined;
     if (point) history.push({ t: time, x: point.x, y: point.y });
@@ -5570,6 +5583,124 @@ const movingCamera = (() => {
     return seen.sort((a, b) => a.foot - b.foot);
   }
 
+  // Which way the nose points at each picture, as an angle on the floor. A reading tells how the body lies but not which
+  // end is the front, and is good for little by itself, so it is evened out, and the front is the end that mostly goes
+  // ahead without the car being turned about from one picture to the next.
+  function noseOf(drive, found, length, rate) {
+    const wide = Math.round(rate * .4), noses = [], ways = [];
+    let costs = [0, 0], before = null;
+    const flat = drive.map((at, i) => {
+      if (!at) return null;
+      let c = 0, s = 0;
+      for (let k = -wide; k <= wide; k++) {
+        const seen = found[i + k];
+        if (!seen) continue;
+        const sure = Math.exp(-k * k / (2 * (rate * .16) ** 2)) * Math.min(1, Math.max(.05, seen.picture.length / Math.max(1, seen.picture.breadth) - 1));
+        c += Math.cos(2 * seen.axis) * sure; s += Math.sin(2 * seen.axis) * sure;
+      }
+      return c || s ? Math.atan2(s, c) / 2 : Math.atan2(at.vy, at.vx);
+    });
+    flat.forEach((angle, i) => {
+      if (angle === null) { before = null; return; }
+      const { vx, vy, speed } = drive[i], ahead = speed ? (Math.cos(angle) * vx + Math.sin(angle) * vy) / speed * Math.min(1, speed / length / 2) : 0;
+      const same = before === null ? 0 : Math.cos(angle - before) * 3, last = before === null ? [0, 0] : costs, from = [];
+      costs = [0, 1].map(turned => {
+        const stay = last[turned] - same, turn = last[1 - turned] + same;
+        from[turned] = before === null ? null : stay <= turn ? turned : 1 - turned;
+        return Math.min(stay, turn) + (turned ? ahead : -ahead);
+      });
+      ways[i] = { from, end: costs[1] < costs[0] ? 1 : 0 };
+      before = angle;
+    });
+    let turned = null;
+    for (let i = flat.length - 1; i >= 0; i--) {
+      if (flat[i] === null) { turned = null; continue; }
+      turned ??= ways[i].end;
+      noses[i] = flat[i] + turned * Math.PI;
+      turned = ways[i].from[turned];
+    }
+    return noses;
+  }
+
+  // The rubber that the rear wheels leave on the floor where the car slides: for each wheel its places one after another,
+  // with how dark it is there. Null parts one mark from the next.
+  function layRubber(drive, found, floors, length, rate) {
+    const noses = noseOf(drive, found, length, rate), wide = Math.round(rate * .3);
+    // The middle of a car is seen above the floor, so what lies under it shows a little lower in the picture.
+    const under = drive.map((at, i) => {
+      if (!at) return null;
+      const toPicture = fromFloor(floors[i]), size = scaleAt(toPicture, at.x, at.y, length), [x, y] = apply(toPicture, at.x, at.y);
+      return size ? apply(floors[i], x, y + .12 * length * size) : null;
+    });
+    return [-1, 1].map(side => {
+      const track = [];
+      let dark = 0, last = null;
+      drive.forEach((at, i) => {
+        if (!at || !under[i]) { dark = 0; last = null; track.push(null); return; }
+        dark += ((at.speed > length * .8 ? Math.min(1, Math.max(0, (at.slip - 12) / 22)) : 0) - dark) * Math.min(1, 7.5 / rate);
+        // Where the wheel is from the middle of the car, evened out so that it swings across.
+        let c = 0, s = 0, sum = 0;
+        for (let k = -wide; k <= wide; k++) {
+          if (noses[i + k] === undefined) continue;
+          const share = Math.exp(-k * k / (2 * (rate * .11) ** 2));
+          c += Math.cos(noses[i + k]) * share; s += Math.sin(noses[i + k]) * share; sum += share;
+        }
+        c *= length / sum; s *= length / sum;
+        const x = under[i][0] - c * .28 - s * .17 * side, y = under[i][1] - s * .28 + c * .17 * side;
+        const way = last ? Math.hypot(x - last.x, y - last.y) : 0;
+        if (way > length * 2.5) track.push(null);
+        else if (last && way < length * .06) return;
+        track.push(last = { x, y, t: at.t, dark });
+      });
+      return track;
+    });
+  }
+
+  // The marks are kept faint: they are to be seen on the floor, and not to draw the eye from the car.
+  const faint = .34, stays = 40;
+  // What has been laid of it by a moment, as it lies in its picture: the four corners of each piece, `narrow` for the
+  // mark and `wide` for its soft edge. A piece lies over the next, so that no gap shows between them. It pales after a
+  // while, and is gone long after, so that a long drive is not drawn whole in every picture. `clear` is a place on the floor that is left out, as wide as the car.
+  function rubberInPicture(tracks, time, floor, length, width, height, clear = null) {
+    const toPicture = fromFloor(floor), pieces = [];
+    const inPicture = ({ x, y }, dx, dy, half) => [...apply(toPicture, x - dy * half, y + dx * half), ...apply(toPicture, x + dy * half, y - dx * half)];
+    for (const track of tracks) for (let i = 1; i < track.length; i++) {
+      const from = track[i - 1], at = track[i];
+      if (at && at.t > time) break;
+      if (!from || !at || Math.max(from.dark, at.dark) < .05 || time - at.t >= stays) continue;
+      if (clear && Math.hypot(at.x - clear.x, at.y - clear.y) < length * .75) continue;
+      const next = track[i + 1] && track[i + 1].t <= time ? track[i + 1] : null, before = track[i - 2] ?? from, to = next ?? at;
+      const [ax, ay, an] = apply(toPicture, from.x, from.y), [bx, by, bn] = apply(toPicture, to.x, to.y);
+      if (!(an > 0 && bn > 0) || Math.max(ax, bx) < -width * .3 || Math.min(ax, bx) > width * 1.3 || Math.max(ay, by) < -height * .3 || Math.min(ay, by) > height * 1.3) continue;
+      const turn = (a, b) => { const far = Math.hypot(b.x - a.x, b.y - a.y) || 1; return [(b.x - a.x) / far, (b.y - a.y) / far]; };
+      const start = turn(before, at), end = turn(next ? at : from, track[i + 2] && next && track[i + 2].t <= time ? track[i + 2] : to);
+      // A corner behind the camera would be seen on the other side of the picture, and one right at it anywhere.
+      const deep = [...inPicture(from, ...start, length * .05), ...inPicture(to, ...end, length * .05)].filter((_, k) => k % 3 === 2);
+      if (!(Math.min(...deep) > Math.max(...deep) * .3)) continue;
+      const band = half => { const a = inPicture(from, ...start, half), b = inPicture(to, ...end, half); return [a[0], a[1], b[0], b[1], b[3], b[4], a[3], a[4]]; };
+      const wide = band(length * .05), xs = [wide[0], wide[2], wide[4], wide[6]], ys = [wide[1], wide[3], wide[5], wide[7]];
+      if (Math.max(...xs) < 0 || Math.max(...ys) < 0 || Math.min(...xs) > width || Math.min(...ys) > height) continue;
+      pieces.push({ wide, narrow: band(length * .028), dark: faint * at.dark * Math.min(1, Math.max(.35, 1 - (time - at.t - 4) / 6)) * Math.min(1, (stays - time + at.t) / 8) });
+    }
+    return pieces;
+  }
+
+  // The body of the car in the map of its picture, to lay it over what lies on the floor: one byte for each pixel of the
+  // halved picture from `left` and `top` on. What is closed in by the body belongs to it.
+  function cutOut({ bits, w, h }, { x, y, length }) {
+    const cx = (x - .5) / 2, cy = (y - .5) / 2, reach = length * .43, left = Math.max(0, Math.floor(cx - reach) - 1), top = Math.max(0, Math.floor(cy - reach) - 1);
+    const width = Math.min(w, Math.ceil(cx + reach) + 2) - left, height = Math.min(h, Math.ceil(cy + reach) + 2) - top;
+    if (!(width > 0 && height > 0)) return null;
+    const moves = (a, b) => a >= 0 && b >= 0 && a < w && b < h && Math.hypot(a - cx, b - cy) < reach && bits[(b * w + a) >> 2] >> ((b * w + a) & 3) * 2 & 3;
+    const body = new Uint8Array(width * height).fill(1), open = [];
+    const near = (a, b) => { let sum = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (moves(left + a + i, top + b + j)) sum++; return sum > 2; };
+    const leave = (a, b) => { if (a >= 0 && b >= 0 && a < width && b < height && body[b * width + a] && !near(a, b)) { body[b * width + a] = 0; open.push(a, b); } };
+    for (let a = 0; a < width; a++) { leave(a, 0); leave(a, height - 1); }
+    for (let b = 0; b < height; b++) { leave(0, b); leave(width - 1, b); }
+    while (open.length) { const b = open.pop(), a = open.pop(); leave(a - 1, b); leave(a + 1, b); leave(a, b - 1); leave(a, b + 1); }
+    return { left, top, width, height, body };
+  }
+
   // How far the floor went between two pictures, in shares of their longer side. Null where it cannot be followed.
   function wentBetween(a, b) {
     const found = floorMotion(shrink(a), shrink(b));
@@ -5640,7 +5771,7 @@ const movingCamera = (() => {
   }
 
   return { apart, identity, apply, multiply, invert, fit, shrink, floorMotion, halve, findMoving, pack, findNear, createReader,
-    layFloor, scaleAt, followCar, floorSeen, levelFloor, smoothDrive, raiseSmoke, smokeInPicture, fromFloor, placesDiffer, isGoing, createGlance, findTapped, pictureSize };
+    layFloor, scaleAt, followCar, floorSeen, levelFloor, smoothDrive, raiseSmoke, smokeInPicture, layRubber, rubberInPicture, cutOut, fromFloor, placesDiffer, isGoing, createGlance, findTapped, pictureSize };
 })();
 
 // Angle analysis uses recorded observations without decoding or detecting the car again.
@@ -17391,6 +17522,20 @@ function dropReplayLeaps(points) {
   return kept;
 }
 
+// A single frame in which the car lies well off a place it is back at in the next one, where its body was not made out
+// and its place is a rough one: no car goes out and comes back within two frames. Left there, one such reading of a car
+// that is about to stop turns it right around.
+function mendReplayBlips(points) {
+  return points.map((point, i) => {
+    const before = points[i - 1], after = points[i + 1];
+    if (point.axis !== null || !before || !after || after.t - before.t > .14) return point;
+    const out = Math.hypot(point.x - before.x, point.z - before.z), back = Math.hypot(after.x - point.x, after.z - point.z);
+    if (Math.min(out, back) < .3 || Math.hypot(after.x - before.x, after.z - before.z) > .25 * Math.min(out, back)) return point;
+    const u = (point.t - before.t) / (after.t - before.t);
+    return { ...point, x: before.x + (after.x - before.x) * u, z: before.z + (after.z - before.z) * u };
+  });
+}
+
 function repairReplayPositions(points) {
   const steps = points.map((point, i) => {
     const previous = points[i - 1];
@@ -17703,7 +17848,7 @@ function rejectRearFacingReplayRuns(points, reference, headings) {
       }
       start = !model || reliable ? i + 1 : i;
     }
-    if (slip !== null && Math.abs(slip) >= 125) {
+    if (slip !== null && Math.abs(slip) >= 140) {
       if (firstRear < 0) firstRear = i;
       lastRear = i;
     }
@@ -17997,7 +18142,7 @@ function addReplayChassis(points) {
       return angle;
     });
   };
-  const roll = lean(0, 9), pitch = lean(1, 5);
+  const roll = lean(0, 7), pitch = lean(1, 5);
   // The push itself, to the side and ahead, evened out a little: what a meter of it shows.
   const push = axis => fitAngularSeries(points, loads.map(load => ({ angle: load[axis] })), { key: 'angle', stiffnessTime: .06 });
   const aside = push(0), ahead = push(1);
@@ -18137,7 +18282,7 @@ function createReplayCourse(samples, projection, car, width, height, duration) {
   const before = priorHeadings.size ? sourcePoints.map(point => ({
     ...point, heading: priorHeadings.has(point) ? priorHeadings.get(point) : point.heading,
   })) : null;
-  const points = dropReplayLeaps(repairReplayPositions(sourcePoints));
+  const points = dropReplayLeaps(repairReplayPositions(mendReplayBlips(sourcePoints)));
   const reference = fitReplayReference(points, carLength);
   if (replayLineTime) easeReplayLine(points, reference);
   const ideal = points.map((point, i) => {
@@ -18150,7 +18295,11 @@ function createReplayCourse(samples, projection, car, width, height, duration) {
   const hasDetectedHeading = sourcePoints.some(point => Number.isFinite(point.heading));
   if (!hasDetectedHeading && !hasIdeal) return null;
   const matched = hasIdeal ? alignReplayToReference(points, ideal, reference) : null;
-  if (hasDetectedHeading) fillReplayHeadings(sourcePoints);
+  if (hasDetectedHeading) {
+    fillReplayHeadings(sourcePoints);
+    // A point whose place was mended is another one than was read.
+    fillReplayHeadings(points);
+  }
   const replayPoints = evenReplayPace(smoothReplayPositions(matched?.aligned ?? points));
   for (const point of matched ? replayPoints : []) {
     const reading = matched.readings.get(point.t);
@@ -25375,6 +25524,20 @@ function tireSoundWorks(works) {
   return { grounds: Object.keys(grounds), make };
 }
 
+// The same of a car that a moving camera followed. `drive` has its place on the floor for each picture, `rate` of them a
+// second, or nothing where it was lost. `length` is that of the car on this floor.
+function readMovingSlide(drive, rate, length, lengthMm, seconds, start) {
+  const slide = new Float32Array(2 * Math.max(1, Math.ceil(seconds * 100)));
+  for (let f = 0; f * 2 < slide.length; f++) {
+    const at = (f / 100 - start) * rate, i = Math.floor(at + 1e-6), from = drive[i], to = drive[i + 1] ?? from;
+    if (!from) continue;
+    const part = Math.max(0, at - i), between = (a, b) => a + (b - a) * part;
+    slide[f * 2] = between(from.slip, to.slip);
+    slide[f * 2 + 1] = replayScaleKmh(between(from.speed, to.speed) / length, lengthMm);
+  }
+  return slide;
+}
+
 // How far and how fast the car of a course slides, every 10 ms of its video: degrees and km/h by turns, as the dials
 // show them. `start` is when in the video the course begins.
 function readTireSlide(course, seconds, start) {
@@ -25402,7 +25565,7 @@ function selectionPoint(event) {
 function screen(p){let r=ov.getBoundingClientRect();return{x:p.x/v.videoWidth*r.width,y:p.y/v.videoHeight*r.height}}
 const videoSource = createVideoSource(v);
 const editHistory = createEditHistory(window);
-const historyAnalysisVersion = 4;
+const historyAnalysisVersion = 5;
 const historyBackgroundVersion = 1;
 let activeEdit;
 const pendingEditSaves = new Map();
@@ -27252,6 +27415,9 @@ function readEditEffects() {
     replayEngine: engineVoice.kind,
     replayTires: $('replayTires').checked,
     movingCamera: $('movingCamera').checked,
+    tireMarks: $('tireMarks').checked,
+    movingEngine: $('movingEngine').value,
+    movingTires: $('movingTires').checked,
     shiftCamera: $('shiftCamera').value,
     shiftPaintId: garage.shiftPaint,
     sliders: Object.fromEntries(editEffectSliders.map(id => [id, $(id).value])),
@@ -27273,6 +27439,10 @@ function applyEditEffects(effects) {
   $('shiftCamera').value = effects.shiftCamera ?? 'cuts';
   garage.setShiftPaint(effects.shiftPaintId);
   $('autoZoom').checked = effects.autoZoom;
+  // A video whose camera moves was made without them before there were any.
+  $('tireMarks').checked = effects.tireMarks ?? !effects.movingCamera;
+  $('movingEngine').value = engineSounds.includes(effects.movingEngine) ? effects.movingEngine : 'off';
+  $('movingTires').checked = effects.movingTires === true;
   $('onboardCuts').checked = effects.onboardCuts ?? true;
   $('onboardWipe').checked = effects.onboardWipe ?? true;
   applyGarageChoices(effects);
@@ -28222,7 +28392,83 @@ async function levelMovingDrive(film, car, rate) {
   workTiming.add('level', began);
   if (!level) throw Object.assign(new Error('The car could not be followed'), { movingReason: 'movingFailed' });
   workTiming.notes.floor = `${level.tilt}@${level.direction} car ${level.count}/${film.steps.length} lost ${film.lost}`;
-  return { ...level, share, known: level.count / film.steps.length, drive: movingCamera.smoothDrive(level.found, film.steps.length, rate, level.length) };
+  // The maps may not be kept, and of them only the car is needed later.
+  const bodies = [];
+  for (let i = 0; i < film.steps.length; i++) {
+    if (i % 200 === 199) await rest();
+    bodies.push(level.found[i] && film.maps[i] ? movingCamera.cutOut(film.maps[i], level.found[i].picture) : null);
+  }
+  return { ...level, share, bodies, known: level.count / film.steps.length, drive: movingCamera.smoothDrive(level.found, film.steps.length, rate, level.length) };
+}
+
+// The marks of the tires, laid on the floor of a video whose camera moves and under the car that drives there.
+function createRubberPainter({ drive, found, floors, length, share, bodies }, rate) {
+  const tracks = movingCamera.layRubber(drive, found, floors, length, rate);
+  const [sheet, small, car] = Array.from({ length: 3 }, () => document.createElement('canvas'));
+  const [ink, dots, piece] = [sheet, small, car].map(canvas => canvas.getContext('2d'));
+  return (ctx, time, index) => {
+    const { width, height } = ctx.canvas, body = bodies[index];
+    const pieces = movingCamera.rubberInPicture(tracks, time, floors[index], length, width * share, height * share, body ? null : drive[index]);
+    if (!pieces.length) return;
+    let left, top;
+    if (body) {
+      const image = dots.createImageData(body.width, body.height), size = 2 / share;
+      body.body.forEach((on, i) => { image.data[i * 4 + 3] = on * 255; });
+      small.width = body.width; small.height = body.height;
+      dots.putImageData(image, 0, 0);
+      left = Math.round(body.left * size); top = Math.round(body.top * size);
+      car.width = Math.round(body.width * size); car.height = Math.round(body.height * size);
+      piece.drawImage(small, 0, 0, car.width, car.height);
+      piece.globalCompositeOperation = 'source-in';
+      piece.drawImage(ctx.canvas, left, top, car.width, car.height, 0, 0, car.width, car.height);
+    }
+    // On a white sheet, where the darker of two pieces stays, they lie over each other without a seam. It is a small
+    // one, which softens the marks as it is laid over the picture.
+    const scale = Math.min(1, 960 / Math.max(width, height));
+    sheet.width = Math.round(width * scale); sheet.height = Math.round(height * scale);
+    ink.fillStyle = '#fff';
+    ink.fillRect(0, 0, sheet.width, sheet.height);
+    ink.globalCompositeOperation = 'darken';
+    ink.scale(sheet.width / (width * share), sheet.height / (height * share));
+    for (const [band, part] of [['wide', .45], ['narrow', 1]]) for (const { [band]: at, dark } of pieces) {
+      const light = Math.round(255 * (1 - dark * part));
+      ink.fillStyle = `rgb(${light},${light},${light})`;
+      ink.beginPath();
+      ink.moveTo(at[0], at[1]);
+      for (let i = 2; i < 8; i += 2) ink.lineTo(at[i], at[i + 1]);
+      ink.fill();
+    }
+    ctx.save();
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.drawImage(sheet, 0, 0, width, height);
+    ctx.restore();
+    if (body) ctx.drawImage(car, left, top);
+  };
+}
+
+// The engine and the tires asked for over a video whose camera moves, as a file that lasts from the start of the video's
+// own on. Null where none are asked for. `silent` tells that there was no sound to make an engine from.
+async function makeMovingSound(originalFile, { drive, length }, rate, seconds, start) {
+  const engine = $('movingEngine').value, tires = $('movingTires').checked;
+  if (!engineSounds.includes(engine) && !tires) return null;
+  // Read before the wait, as the rest of what is asked for.
+  const ground = smokeColor.value === 'dust' ? 'gravel' : 'asphalt', lengthMm = Number($('carLen').value);
+  const filmed = await readFilmedSound(originalFile, seconds), silent = !filmed && engine !== 'off';
+  if (!filmed && !tires) return { silent, sound: null };
+  const wav = await workEngineSound(filmed ?? new Float32Array(Math.max(1, Math.round(seconds * engineRate))), filmed ? engine : 'off', tires ? {
+    ground,
+    slide: readMovingSlide(drive, rate, length, lengthMm, seconds, start),
+  } : null);
+  return { silent, sound: await DriftAudio.encodeSound(new Blob([wav], { type: 'audio/wav' })) };
+}
+
+// What to tell once a video whose camera moves is made. `made` is its sound as makeMovingSound gives it or that it failed,
+// `done` how the video was closed, `followed` the share of it in which the car was kept.
+function movingDoneText(made, done, followed) {
+  if (done === 'audioFailed') return done;
+  if (made?.failed) return 'movingSoundFailed';
+  if (made?.silent) return 'movingNoEngine';
+  return done === 'withAudio' && followed < .6 ? 'movingPartly' : done;
 }
 
 async function makeMovingSmoke(originalFile) {
@@ -28236,7 +28482,13 @@ async function makeMovingSmoke(originalFile) {
     v.pause();
     frameExportInProgress = true;
     const ctx = canvas.getContext('2d'), frameCount = Math.max(1, Math.ceil(v.duration * rate - .000001));
-    const { floors, drive, length, share, known: followed } = await readMovingDrive(session, originalFile, frameCount, rate);
+    const read = await readMovingDrive(session, originalFile, frameCount, rate), { floors, drive, length, share, known: followed } = read;
+    const paintRubber = $('tireMarks').checked ? createRubberPainter(read, rate) : null;
+    // It is made away from the page while the pictures are drawn. Without it the video keeps its own sound.
+    const making = makeMovingSound(originalFile, read, rate, session.sourceStart + v.duration, session.sourceStart).catch(error => {
+      console.warn('The sound of the moving camera could not be made:', error);
+      return { failed: true };
+    });
     const puffs = movingCamera.raiseSmoke(drive, length, {
       amount: smokeAmount, startAngle: smokeStartAngle, dust: smokeColor.value === 'dust', variants: smokeVariants });
     const known = drive.filter((at, i) => at && i % 2 === 0);
@@ -28259,7 +28511,8 @@ async function makeMovingSmoke(originalFile) {
         await write();
       }
     };
-    const paintSmoke = (time, index) => {
+    const paintFloor = (time, index) => {
+      paintRubber?.(ctx, time, index);
       ctx.save();
       ctx.scale(1 / share, 1 / share);
       const right = canvas.width * share, bottom = canvas.height * share;
@@ -28280,7 +28533,7 @@ async function makeMovingSmoke(originalFile) {
       if (!last) throw new Error('No source video frame could be decoded');
       const time = index / rate;
       ctx.drawImage(last, 0, 0, canvas.width, canvas.height);
-      paintSmoke(time, index);
+      paintFloor(time, index);
       paintIntroOverlay(ctx, time * 1000);
       if (!introOverlay) paintModeLabel(ctx, labels);
       await write();
@@ -28299,15 +28552,18 @@ async function makeMovingSmoke(originalFile) {
     // The last picture stands while the smoke goes.
     await animate(900, rate, elapsed => {
       ctx.drawImage(last, 0, 0, canvas.width, canvas.height);
-      paintSmoke((frameCount - 1) / rate + elapsed / 1000, frameCount - 1);
+      paintFloor((frameCount - 1) / rate + elapsed / 1000, frameCount - 1);
     });
     await appendEndCard(canvas, animate, createEndLine(canvas));
     preparedMp4 = await session.finish();
     const sourceStart = outputSourceStart = session.sourceStart;
     await session.close();
     session = null;
-    const done = await completeVideoExport(originalFile, driveStart, sourceStart);
-    setUiText($('progress'), done === 'withAudio' && followed < .6 ? 'movingPartly' : done);
+    showWorkProgress('mixingAudio', null, 'finish');
+    const waited = performance.now(), made = await making;
+    workTiming.add('sound', waited);
+    const done = await completeVideoExport(made?.sound ?? originalFile, driveStart, sourceStart);
+    setUiText($('progress'), movingDoneText(made, done, followed));
   } finally {
     frameExportInProgress = false;
     movingDrive = null;
